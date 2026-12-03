@@ -30,6 +30,7 @@ class CopiaDeSeguranca(private val ctx: Context, private val repo: Repositorio) 
             put("folders", JSONArray().apply { dao.todasAsPastas().forEach { put(JSONObject().put("id", it.id).put("name", it.name).put("color", it.color).put("createdAt", it.createdAt)) } })
             put("tags", JSONArray().apply { dao.todasAsEtiquetas().forEach { put(JSONObject().put("id", it.id).put("name", it.name)) } })
             put("itemTags", JSONArray().apply { dao.todasAsLigacoes().forEach { put(JSONObject().put("itemId", it.itemId).put("tagId", it.tagId)) } })
+            put("abas", JSONArray().apply { dao.todasAsAbas().forEach { put(JSONObject().put("id", it.id).put("name", it.name).put("position", it.position)) } })
             put("annotations", JSONArray().apply {
                 dao.todasAsAnotacoes().forEach { put(JSONObject().put("itemId", it.itemId).put("body", it.body).put("strokesPath", it.strokesPath ?: JSONObject.NULL).put("updatedAt", it.updatedAt)) }
             })
@@ -78,7 +79,7 @@ class CopiaDeSeguranca(private val ctx: Context, private val repo: Repositorio) 
         if (!temManifesto || d == null) { temp.deleteRecursively(); throw IllegalArgumentException("Este arquivo não é uma cópia do PlumaNote.") }
 
         if (substituir) {
-            dao.limparLigacoes(); dao.limparAnotacoes(); dao.limparItens(); dao.limparEtiquetas(); dao.limparPastas()
+            dao.limparLigacoes(); dao.limparAnotacoes(); dao.limparItens(); dao.limparEtiquetas(); dao.limparPastas(); dao.limparAbas()
             pastas.forEach { File(ctx.filesDir, it).deleteRecursively() }
         }
         // Move os arquivos para files/ (sem sobrescrever no modo mesclar).
@@ -98,6 +99,13 @@ class CopiaDeSeguranca(private val ctx: Context, private val repo: Repositorio) 
         }
         // Garante a pasta Solto mesmo se a cópia não tiver.
         if (dao.todasAsPastas().none { it.id == PASTA_SOLTO }) dao.gravarPasta(Pasta(PASTA_SOLTO, "Solto", COR_PADRAO, 0))
+
+        val abas = d.optJSONArray("abas") ?: JSONArray()
+        val abasExistentes = dao.todasAsAbas().map { it.id }.toSet()
+        for (i in 0 until abas.length()) {
+            val o = abas.getJSONObject(i)
+            if (substituir || o.getString("id") !in abasExistentes) dao.gravarAba(Aba(o.getString("id"), o.getString("name"), o.optInt("position")))
+        }
 
         var trazidos = 0
         val itens = d.optJSONArray("items") ?: JSONArray()
@@ -131,6 +139,7 @@ class CopiaDeSeguranca(private val ctx: Context, private val repo: Repositorio) 
         put("byteSize", i.byteSize ?: JSONObject.NULL); put("source", i.source); put("createdAt", i.createdAt); put("updatedAt", i.updatedAt)
         put("folderId", i.folderId); put("color", i.color); put("pinned", i.pinned); put("deletedAt", i.deletedAt ?: JSONObject.NULL)
         put("linkedItemId", i.linkedItemId ?: JSONObject.NULL); put("hasHiddenNote", i.hasHiddenNote); put("contentHash", i.contentHash ?: JSONObject.NULL)
+        put("tabId", i.tabId ?: JSONObject.NULL)
     }
 
     private fun JSONObject.str(k: String) = if (isNull(k)) null else optString(k)
@@ -143,8 +152,9 @@ class CopiaDeSeguranca(private val ctx: Context, private val repo: Repositorio) 
         width = o.int("width"), height = o.int("height"), byteSize = o.lng("byteSize"), source = o.optString("source", Origem.MANUAL),
         createdAt = o.getLong("createdAt"), updatedAt = o.optLong("updatedAt"), folderId = o.optString("folderId", PASTA_SOLTO),
         color = o.optInt("color", COR_PADRAO), pinned = o.optBoolean("pinned"), deletedAt = o.lng("deletedAt"),
-        linkedItemId = o.str("linkedItemId"), hasHiddenNote = o.optBoolean("hasHiddenNote"), contentHash = o.str("contentHash"),
+        linkedItemId = o.str("linkedItemId"), hasHiddenNote = o.optBoolean("hasHiddenNote"), contentHash = o.str("contentHash"), tabId = o.str("tabId"),
     )
 
-    companion object { const val ESQUEMA = 1 }
+    /** 2 = versão 1.1 (abas do usuário). Cópias da 1.0 (esquema 1) continuam abrindo. */
+    companion object { const val ESQUEMA = 2 }
 }

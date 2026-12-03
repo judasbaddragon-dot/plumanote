@@ -13,6 +13,11 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <!-- Para religar a observação das capturas depois de reiniciar o celular. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- 1.1: a bolha flutuante desenha por cima dos outros apps (desligada por padrão). -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".PlumaApp"
@@ -55,6 +60,32 @@
                 <data android:mimeType="video/*" />
             </intent-filter>
         </activity>
+
+        <!-- 1.1: "Salvar na Pluma" no menu de texto selecionado (ACTION_PROCESS_TEXT). Salva sem abrir o app. -->
+        <activity
+            android:name=".share.SalvarSelecaoActivity"
+            android:exported="true"
+            android:label="Salvar na Pluma"
+            android:theme="@style/Theme.Pluma.Invisivel"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:noHistory="true">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- 1.1: bolha flutuante e o painel tipo clipboard. Serviço em primeiro plano (notificação discreta). -->
+        <service
+            android:name=".bolha.BolhaService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Bolha flutuante que abre um painel de recortes salvos para colar no app aberto." />
+        </service>
 
         <!-- Serviço de acessibilidade do puxador (seção 8.2). Só age no toque do puxador. -->
         <service

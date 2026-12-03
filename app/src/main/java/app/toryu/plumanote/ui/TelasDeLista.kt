@@ -17,7 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -54,7 +54,6 @@ import app.toryu.plumanote.data.PASTA_SOLTO
 import app.toryu.plumanote.data.Tipo
 import app.toryu.plumanote.logic.RegrasDaRevisao
 import app.toryu.plumanote.logic.RegrasDeTexto
-import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 
 /** Barra de cima comum: seta de voltar e título. */
@@ -62,9 +61,9 @@ import kotlinx.coroutines.launch
 @Composable
 fun BarraSimples(act: MainActivity, titulo: String, acoes: @Composable () -> Unit = {}) {
     TopAppBar(
-        title = { Text(titulo) },
+        title = { Text(titulo, style = MaterialTheme.typography.titleLarge) },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-        navigationIcon = { IconButton(onClick = { act.voltar() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } },
+        navigationIcon = { IconButton(onClick = { act.voltar() }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Voltar") } },
         actions = { acoes() },
     )
 }
@@ -73,18 +72,18 @@ fun BarraSimples(act: MainActivity, titulo: String, acoes: @Composable () -> Uni
 @Composable
 fun LinhaDeItem(item: Item, detalhe: String? = null, aoTocar: () -> Unit, extra: @Composable () -> Unit = {}) {
     Card(
-        Modifier.fillMaxWidth().clickable { aoTocar() },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)),
-        shape = RoundedCornerShape(10.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).clickable { aoTocar() },
+        colors = CardDefaults.cardColors(containerColor = corDoCartao()),
+        shape = RoundedCornerShape(22.dp),
     ) {
-        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (item.ehMidia) {
-                AsyncImage(repo.arquivo(item.thumbPath ?: item.filePath), null, Modifier.size(52.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
-            } else PontoDeCor(item.color)
-            Spacer(Modifier.width(10.dp))
+                Miniatura(item, Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)), 156)
+                Spacer(Modifier.width(14.dp))
+            }
             Column(Modifier.weight(1f)) {
                 val tipo = when (item.type) { Tipo.TEXT -> "texto"; Tipo.VIDEO -> "vídeo"; else -> "imagem" }
-                Text("$tipo · ${quando(item.createdAt)}" + (detalhe?.let { " · $it" } ?: ""), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("$tipo · ${quando(item.createdAt)}" + (detalhe?.let { " · $it" } ?: ""), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(item.title ?: RegrasDeTexto.resumo(item.body, 90).ifBlank { "(sem texto)" }, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             extra()
@@ -106,8 +105,8 @@ fun TelaBusca(act: MainActivity) {
     LaunchedEffect(Unit) { runCatching { foco.requestFocus() } }
 
     Scaffold(containerColor = Color.Transparent, topBar = { BarraSimples(act, "Buscar") }) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize().padding(horizontal = 12.dp)) {
-            OutlinedTextField(q, { q = it }, singleLine = true, placeholder = { Text("texto, OCR, etiqueta…") }, modifier = Modifier.fillMaxWidth().focusRequester(foco))
+        Column(Modifier.padding(pad).fillMaxSize().padding(horizontal = 16.dp)) {
+            OutlinedTextField(q, { q = it }, singleLine = true, placeholder = { Text("Buscar em textos, OCR e etiquetas") }, modifier = Modifier.fillMaxWidth().focusRequester(foco), shape = RoundedCornerShape(50))
             Row(Modifier.padding(top = 8.dp)) {
                 listOf("Tudo", "Texto", "Mídia").forEachIndexed { i, r -> Pilula(r, aba == i) { aba = i } }
             }
@@ -131,13 +130,13 @@ fun TelaPastas(act: MainActivity) {
     var apagar by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     Scaffold(containerColor = Color.Transparent, topBar = { BarraSimples(act, "Pastas e etiquetas") }) { pad ->
-        LazyColumn(Modifier.padding(pad).fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyColumn(Modifier.padding(pad).fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(pastas, key = { it.id }) { p ->
                 Card(
-                    Modifier.fillMaxWidth().clickable { FiltrosDoInicio.pasta.value = p.id; act.irParaInicio() },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).clickable { FiltrosDoInicio.pasta.value = p.id; FiltrosDoInicio.aba.value = "texto"; act.irParaInicio() },
+                    colors = CardDefaults.cardColors(containerColor = corDoCartao()), shape = RoundedCornerShape(22.dp),
                 ) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         PontoDeCor(p.color); Spacer(Modifier.width(10.dp))
                         Text(p.name, Modifier.weight(1f)); Text("${p.total}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (p.id != PASTA_SOLTO) TextButton(onClick = { apagar = p.id to p.name }) { Text("apagar") }
@@ -146,7 +145,7 @@ fun TelaPastas(act: MainActivity) {
             }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(nova, { nova = it }, singleLine = true, placeholder = { Text("nova pasta") }, modifier = Modifier.weight(1f))
+                    OutlinedTextField(nova, { nova = it }, singleLine = true, placeholder = { Text("nova pasta") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp))
                     TextButton(enabled = nova.isNotBlank(), onClick = { val n = nova; nova = ""; escopo.launch { repo.criarPasta(n) } }) { Text("Criar") }
                 }
                 Titulo("Etiquetas")
@@ -177,7 +176,7 @@ fun TelaLixeira(act: MainActivity) {
         BarraSimples(act, "Lixeira") { if (itens.isNotEmpty()) TextButton(onClick = { esvaziar = true }) { Text("Esvaziar") } }
     }) { pad ->
         if (itens.isEmpty()) Column(Modifier.padding(pad).padding(24.dp)) { Text("A lixeira está vazia.") }
-        else LazyColumn(Modifier.padding(pad).fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        else LazyColumn(Modifier.padding(pad).fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(itens, key = { it.id }) { i ->
                 val dias = RegrasDaRevisao.DIAS_NA_LIXEIRA - (System.currentTimeMillis() - (i.deletedAt ?: 0)) / 86_400_000
                 LinhaDeItem(i, "some em ${dias.coerceAtLeast(0)} d", aoTocar = {}) {

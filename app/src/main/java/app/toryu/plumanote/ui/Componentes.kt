@@ -1,11 +1,19 @@
+@file:OptIn(ExperimentalFoundationApi::class)
+
 package app.toryu.plumanote.ui
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.layout.ContentScale
+import app.toryu.plumanote.data.COR_PADRAO
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import app.toryu.plumanote.PlumaApp
+import app.toryu.plumanote.clipboard.AreaDeTransferencia
 import app.toryu.plumanote.data.Item
 import app.toryu.plumanote.data.PASTA_SOLTO
 import app.toryu.plumanote.data.Traco
@@ -83,56 +92,82 @@ fun duracao(ms: Long?): String {
 
 fun toast(ctx: Context, s: String) = Toast.makeText(ctx, s, Toast.LENGTH_SHORT).show()
 
-fun copiar(ctx: Context, texto: String) {
-    ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("PlumaNote", texto))
-}
+fun copiar(ctx: Context, texto: String) = AreaDeTransferencia.copiarTexto(ctx, texto)
 
 /**
  * Põe uma mídia guardada de volta na área de transferência (via FileProvider),
  * para colar em outro app. Ideia reaproveitada do antigo app Guarda.
  */
-fun copiarMidia(ctx: Context, arquivo: File) {
-    val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.arquivos", arquivo)
-    ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newUri(ctx.contentResolver, "PlumaNote", uri))
-}
+fun copiarMidia(ctx: Context, arquivo: File) { AreaDeTransferencia.copiarMidia(ctx, arquivo) }
 
 /** Abre a folha do Compartilhar com um texto. */
 fun compartilharTexto(ctx: Context, texto: String) {
-    ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texto), null))
+    ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texto), null).foraDeActivity(ctx))
 }
 
 /** Compartilha um arquivo do app (mídia ou CSV) pelo FileProvider. */
 fun compartilharArquivo(ctx: Context, arquivo: File, mime: String) {
     val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.arquivos", arquivo)
     val i = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    ctx.startActivity(Intent.createChooser(i, null))
+    ctx.startActivity(Intent.createChooser(i, null).foraDeActivity(ctx))
 }
 
+/** Chamado de um serviço (a bolha), o Compartilhar precisa abrir numa tarefa nova. */
+private fun Intent.foraDeActivity(ctx: Context): Intent = if (ctx is android.app.Activity) this else addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
 @Composable
-fun PontoDeCor(cor: Int, tamanho: Int = 10) {
+fun PontoDeCor(cor: Int, tamanho: Int = 8) {
     Box(Modifier.size(tamanho.dp).clip(CircleShape).background(Color(cor)))
 }
 
+/** O item tem uma cor escolhida? (cinza e laranja-padrão contam como "sem cor", para a lista ficar limpa). */
+fun temCor(cor: Int) = cor != COR_PADRAO && cor != 0xFF8A8580.toInt()
+
+/** Título de seção: pequeno, na cor de destaque, sem caixa alta. */
 @Composable
 fun Titulo(s: String) {
-    Text(s.uppercase(ptBR), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 18.dp, bottom = 6.dp))
+    Text(s, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp, top = 24.dp, bottom = 8.dp))
 }
 
 @Composable
 fun Dica(s: String) {
-    Text(s, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+    Text(s, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
 }
 
-/** Um "chip" simples e leve (sem a borda pesada do Material). */
+/** Pílula macia (chip leve). A cor muda com uma animação curta. */
 @Composable
-fun Pilula(rotulo: String, selecionado: Boolean, aoTocar: () -> Unit) {
+fun Pilula(rotulo: String, selecionado: Boolean, modifier: Modifier = Modifier, aoSegurar: (() -> Unit)? = null, aoTocar: () -> Unit) {
+    val fundo by animateColorAsState(if (selecionado) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f), label = "pilula")
+    val tinta = if (selecionado) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
     Text(
-        rotulo, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        color = if (selecionado) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.padding(end = 8.dp, bottom = 8.dp).clip(RoundedCornerShape(50))
-            .background(if (selecionado) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-            .clickable { aoTocar() }.padding(horizontal = 14.dp, vertical = 7.dp),
+        rotulo, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, color = tinta,
+        modifier = modifier.padding(end = 8.dp, bottom = 8.dp).clip(RoundedCornerShape(50)).background(fundo)
+            .combinedClickable(onLongClick = aoSegurar, onClick = aoTocar).padding(horizontal = 16.dp, vertical = 9.dp),
     )
+}
+
+/** Grupo de ajustes/ações: um cartão bem arredondado, sem borda. */
+@Composable
+fun Grupo(titulo: String? = null, conteudo: @Composable ColumnScope.() -> Unit) {
+    if (titulo != null) Titulo(titulo)
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(corDoCartao()).padding(horizontal = 18.dp, vertical = 12.dp),
+        content = conteudo,
+    )
+}
+
+/**
+ * Miniatura de uma mídia. Lê a miniatura pequena do disco (nunca o original), pede ao Coil
+ * no tamanho exato do quadrado e guarda no cache de memória: rolar a lista não recarrega nada.
+ */
+@Composable
+fun Miniatura(item: Item, modifier: Modifier, ladoPx: Int = 320) {
+    val ctx = LocalContext.current
+    val arq = repo.arquivo(item.thumbPath ?: item.filePath)
+    val pedido = remember(item.id, item.thumbPath) {
+        ImageRequest.Builder(ctx).data(arq).size(ladoPx).memoryCacheKey("mini:${item.id}:${item.thumbPath}").crossfade(150).build()
+    }
+    AsyncImage(pedido, null, modifier, contentScale = ContentScale.Crop)
 }
 
 /**
@@ -189,6 +224,14 @@ fun Organizacao(item: Item) {
     val etiquetas by repo.dao.etiquetasDoItem(item.id).collectAsState(initial = emptyList())
     var novaEtiqueta by remember { mutableStateOf("") }
 
+    val abas by repo.dao.observarAbas().collectAsState(initial = emptyList())
+    if (abas.isNotEmpty()) {
+        Titulo("Aba")
+        FlowRow {
+            Pilula(if (item.ehMidia) "Mídia" else "Texto", item.tabId == null) { escopo.launch { repo.moverParaAba(item.id, null) } }
+            abas.forEach { a -> Pilula(a.name, item.tabId == a.id) { escopo.launch { repo.moverParaAba(item.id, a.id) } } }
+        }
+    }
     Titulo("Pasta")
     FlowRow {
         pastas.forEach { p -> Pilula(p.name, item.folderId == p.id || (p.id == PASTA_SOLTO && pastas.none { it.id == item.folderId })) { escopo.launch { repo.mudarPasta(item.id, p.id) } } }
@@ -197,8 +240,8 @@ fun Organizacao(item: Item) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Cores.paleta.forEach { (nome, c) ->
             Box(
-                Modifier.size(30.dp).clip(CircleShape).background(Color(c))
-                    .border(if (item.color == c) 3.dp else 0.dp, if (item.color == c) Color.White else Color.Transparent, CircleShape)
+                Modifier.size(32.dp).clip(CircleShape).background(Color(c))
+                    .border(if (item.color == c) 3.dp else 0.dp, if (item.color == c) MaterialTheme.colorScheme.onSurface else Color.Transparent, CircleShape)
                     .clickable(onClickLabel = nome) { escopo.launch { repo.mudarCor(item.id, c) } },
             )
         }
@@ -208,7 +251,7 @@ fun Organizacao(item: Item) {
         etiquetas.forEach { e -> Pilula("#${e.name}  ✕", false) { escopo.launch { repo.removerEtiqueta(item.id, e.id) } } }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(novaEtiqueta, { novaEtiqueta = it }, singleLine = true, placeholder = { Text("nova etiqueta") }, modifier = Modifier.weight(1f))
+        OutlinedTextField(novaEtiqueta, { novaEtiqueta = it }, singleLine = true, placeholder = { Text("nova etiqueta") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp))
         Spacer(Modifier.width(8.dp))
         TextButton(enabled = novaEtiqueta.isNotBlank(), onClick = { val n = novaEtiqueta; novaEtiqueta = ""; escopo.launch { repo.adicionarEtiqueta(item.id, n) } }) { Text("Adicionar") }
     }

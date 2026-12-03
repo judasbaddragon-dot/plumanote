@@ -25,8 +25,8 @@ android {
         // Android 11: é a partir dele que o serviço de acessibilidade pode tirar print (takeScreenshot).
         minSdk = 30
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // O A54 é arm64. O x86_64 fica para rodar no emulador do computador.
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
@@ -43,7 +43,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 encolhe e otimiza o código: APK menor e abertura mais rápida.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (temChave) signingConfig = signingConfigs.getByName("release")
         }
     }

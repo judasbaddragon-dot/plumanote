@@ -9,6 +9,19 @@ Feito para o Samsung Galaxy A54 (One UI), instalado por sideload. Funciona em qu
 
 ## O que ele faz
 
+**Novo na 1.1**
+- **Salvar na Pluma** no menu do texto selecionado: selecione uma palavra em qualquer app e toque
+  em *Salvar na Pluma* (às vezes dentro do ⋮ do menu). Salva em silêncio, como o Compartilhar.
+- **Bolha flutuante** (ligue em *Ajustes → Bolha*): uma bolinha discreta na borda. Um toque abre um
+  painel tipo clipboard do teclado, com Texto, Mídia e **abas suas** (crie no *+*, segure para
+  renomear ou apagar), sem limite de itens. **Tocar num item cola direto no campo** em que você
+  estava (pelo serviço de acessibilidade). Imagem: a Pluma tenta colar; se o app não aceitar,
+  toque em *Não colou? Compartilhar*. O botão **Salvar copiado** guarda o que está copiado agora.
+- **Visual novo**: Material You (cores do papel de parede), cantos arredondados, tema claro/escuro
+  do sistema. A tela principal tem só as abas e a lista; o resto fica no ⋮, no toque longo e em
+  *Ajustes → Avançado*. Miniaturas em cache para rolar leve.
+
+**Desde a 1.0**
 - **Compartilhar silencioso**: em qualquer app, *segurar → Compartilhar → PlumaNote*.
   Texto, link, imagem, vídeo ou vários arquivos de uma vez. O app não abre; só aparece um toast.
   Imagem + legenda no mesmo envio ficam **ligadas**. Duplicados são ignorados
@@ -30,7 +43,7 @@ Feito para o Samsung Galaxy A54 (One UI), instalado por sideload. Funciona em qu
 - **Capturas de tela**: opção (desligada por padrão) que importa sozinha as capturas novas da
   pasta *Screenshots* para Mídia.
 - **Área de transferência**: com o app aberto, o que estiver copiado é salvo (o Android não deixa
-  ler em segundo plano). Também há o botão **Colar**.
+  ler em segundo plano). Também há *⋮ → Salvar o copiado* e o botão do painel da bolha.
 - **Cópia de segurança** local em `.zip` (textos, mídias e notas) e restauração (mesclar ou substituir).
 - **Personalizar** (padrão do Laboratório): trocar ícone e nome do app (presets), nome livre
   dentro do app, atalho na tela inicial com nome e foto seus, e **fundo do app** com cor sólida ou
@@ -62,7 +75,7 @@ O CI do GitHub (`.github/workflows/ci.yml`) roda testes, lint e gera o APK de de
 
 ## Como instalar no celular (sideload)
 
-1. Baixe o `PlumaNote-1.0.0.apk` (Releases do GitHub ou a pasta do Drive) no celular.
+1. Baixe o `PlumaNote-1.1.0.apk` (Releases do GitHub ou a pasta do Drive) no celular.
 2. Toque no arquivo. Se o Android pedir, permita **instalar apps desconhecidos** para o app
    que abriu o arquivo (Meus Arquivos, Chrome, Drive…).
 3. Abra o PlumaNote e siga as boas-vindas.
@@ -71,6 +84,11 @@ O CI do GitHub (`.github/workflows/ci.yml`) roda testes, lint e gera o APK de de
 de acessibilidade. Faça nesta ordem:
 1. *Configurações → Aplicativos → PlumaNote → ⋮ → Permitir configurações restritas*.
 2. *Configurações → Acessibilidade → Apps instalados → PlumaNote → ligar*.
+
+**Para a bolha** (opcional): ligue em *Ajustes → Bolha* e permita **Aparecer sobre outros apps**.
+Para ela **colar direto**, a acessibilidade da Pluma (passos acima) precisa estar ligada; sem ela,
+tocar num item só copia. A bolha mostra uma notificação silenciosa enquanto está ligada (o Android
+exige); dá para desligar a bolha pela própria notificação.
 
 Se o puxador sumir depois de um tempo, deixe o PlumaNote **sem restrições** em *Bateria*.
 
@@ -84,7 +102,9 @@ app/src/main/java/app/toryu/plumanote/
 ├── PlumaApp.kt            # início do processo: banco, repositório, ajustes
 ├── logic/                 # regras puras (testadas no computador): roteamento, texto, revisão
 ├── data/                  # Room (Entidades, ItemDao, PlumaDb), Repositorio, cópia de segurança
-├── share/                 # ShareReceiverActivity (Compartilhar silencioso)
+├── share/                 # Compartilhar silencioso e "Salvar na Pluma" (texto selecionado)
+├── bolha/                 # bolha flutuante e o painel tipo clipboard (1.1)
+├── clipboard/             # ler e escrever a área de transferência
 ├── a11y/                  # serviço de acessibilidade + puxador + leitura dos textos da tela
 ├── capture/               # overlay de recorte (tela congelada, retângulo, painel)
 ├── ocr/                   # ML Kit (japonês + latino), offline
@@ -100,7 +120,8 @@ O esquema do banco fica em `app/schemas/`.
 
 - Nenhuma permissão de internet (as do ML Kit são removidas no manifesto).
 - Tudo fica no armazenamento privado do app; nada vai para a galeria pública nem para o backup do Google.
-- O serviço de acessibilidade só age no toque do puxador: não lê o que você digita e não roda sozinho.
+- O serviço de acessibilidade só age no toque do puxador ou de um item da bolha: não lê o que você
+  digita e não roda sozinho. Na bolha, ele só encontra o campo focado e cola o item escolhido.
 
 ## Licença
 

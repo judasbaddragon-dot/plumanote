@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">PlumaNote</string>
     <string name="servico_nome">PlumaNote · puxador de recorte</string>
-    <string name="servico_descricao">Ferramenta pessoal de recorte. Só quando você toca no puxador laranja, o PlumaNote tira um print da tela e lê o texto que está nela, para salvar o recorte e o texto no próprio aparelho. Não lê o que você digita, não grava nada em segundo plano e não envia nada para a internet.</string>
+    <string name="servico_descricao">Ferramenta pessoal de recorte. Só quando você toca no puxador laranja, o PlumaNote tira um print da tela e lê o texto que está nela, para salvar o recorte e o texto no próprio aparelho. Quando você toca num item da bolha da Pluma, ele cola esse item no campo em que você estava digitando. Não lê o que você digita, não grava nada em segundo plano e não envia nada para a internet.</string>
 </resources>

@@ -632,3 +632,11 @@ Teclado próprio, leitura contínua da área de transferência, sincronização,
 3. Revisão do dia: **só manual**, sem lembrete.
 4. Licença: **MIT**.
 5. Fundo do app personalizável (pedido em 03/12): nos ajustes, escolher cor sólida ou imagem da galeria como fundo, com escurecimento ajustável para manter a legibilidade.
+
+## Versão 1.1 (pedidos de 03/12/2026)
+6. **Salvar na Pluma no menu de seleção**: ao selecionar um texto em qualquer app, o menu mostra "Salvar na Pluma" (`ACTION_PROCESS_TEXT`, text/plain). Salva em silêncio, como o Compartilhar, e não altera o texto do outro app.
+7. **Bolha flutuante** (interruptor nos Ajustes, permissão "Aparecer sobre outros apps"): bolha pequena e discreta na borda; o toque abre um painel tipo clipboard de teclado (folha arredondada, rolagem sem limite) com Texto, Mídia e **abas criadas e renomeadas pelo usuário**. Tocar num item cola no campo focado pelo serviço de acessibilidade (`ACTION_PASTE`; se o app ignorar, `ACTION_SET_TEXT` na posição do cursor). Imagem: vai para a área de transferência como Uri e a Pluma tenta colar; como não há confirmação, aparece "Não colou? Compartilhar" por alguns segundos. O painel tem "Salvar copiado" (com o painel em foco, o Android permite ler a área de transferência).
+8. **Visual redesenhado**: Material 3 / Material You (cor dinâmica quando disponível), cantos bem arredondados, muito respiro, ícones finos, animações suaves. Tela principal só com abas e lista; o resto em menus, toque longo e Ajustes (com seção "Avançado"). Tema claro/escuro segue o sistema; o fundo personalizável continua (no app e no painel). Miniaturas reduzidas em disco + cache em memória, listas preguiçosas, banco aberto só no primeiro uso.
+
+### Ideia futura: teclado próprio (IME)
+Fica **fora** por enquanto, para o 橙竜さま não precisar trocar de teclado. Se um dia fizer sentido: um teclado leve da Pluma com a mesma faixa de abas do painel, colando direto pelo `InputConnection` (sem acessibilidade e com imagens via `commitContent`), e alternância rápida com o teclado de sempre pelo botão de troca de teclado.

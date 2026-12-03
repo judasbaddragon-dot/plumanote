@@ -29,14 +29,46 @@ interface ItemDao {
     @Query("SELECT * FROM items WHERE id = :id")
     fun observarItem(id: String): Flow<Item?>
 
-    /** Itens ativos de uma aba. Os fixados ficam no topo. */
+    /** Itens ativos de uma aba fixa (Texto ou Mídia). Os fixados ficam no topo. */
     @Query(
-        """SELECT * FROM items WHERE deletedAt IS NULL AND type IN (:tipos)
+        """SELECT * FROM items WHERE deletedAt IS NULL AND type IN (:tipos) AND tabId IS NULL
            AND (:pasta IS NULL OR folderId = :pasta)
            AND createdAt >= :desde AND (:soFixados = 0 OR pinned = 1)
            ORDER BY pinned DESC, createdAt DESC"""
     )
     fun observarAba(tipos: List<String>, pasta: String?, desde: Long, soFixados: Boolean): Flow<List<Item>>
+
+    /** Itens de uma aba criada pelo usuário (texto e mídia juntos). */
+    @Query("SELECT * FROM items WHERE deletedAt IS NULL AND tabId = :tabId ORDER BY pinned DESC, createdAt DESC")
+    fun observarAbaDoUsuario(tabId: String): Flow<List<Item>>
+
+    @Query("UPDATE items SET tabId = :tabId, updatedAt = :agora WHERE id = :id")
+    suspend fun moverParaAba(id: String, tabId: String?, agora: Long)
+
+    /** Imagens antigas (1.0) sem miniatura própria: a miniatura apontava para o original. */
+    @Query("SELECT * FROM items WHERE type = 'IMAGE' AND (thumbPath IS NULL OR thumbPath = filePath)")
+    suspend fun imagensSemMiniatura(): List<Item>
+
+    // ---------- Abas do usuário (1.1) ----------
+
+    @Query("SELECT * FROM abas ORDER BY position, name")
+    fun observarAbas(): Flow<List<Aba>>
+
+    @Query("SELECT * FROM abas ORDER BY position, name")
+    suspend fun todasAsAbas(): List<Aba>
+
+    @Upsert
+    suspend fun gravarAba(a: Aba)
+
+    /** Apagar uma aba devolve os itens dela para Texto/Mídia (nunca apaga itens). */
+    @Query("UPDATE items SET tabId = NULL WHERE tabId = :id")
+    suspend fun soltarItensDaAba(id: String)
+
+    @Query("DELETE FROM abas WHERE id = :id")
+    suspend fun apagarAba(id: String)
+
+    @Query("DELETE FROM abas")
+    suspend fun limparAbas()
 
     /** Busca em título, corpo (inclui o OCR das mídias) e etiquetas. */
     @Query(

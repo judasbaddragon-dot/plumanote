@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="fundo">#FF14110E</color>
+    <!-- Fundo claro (o escuro fica em values-night). Mesmo tom do tema Compose. -->
+    <color name="fundo">#FFFFFBF7</color>
     <color name="laranja">#FFF08300</color>
 </resources>

@@ -20,10 +20,11 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -84,7 +85,7 @@ fun TelaEditorDeNotas(act: MainActivity, id: String) {
             TopAppBar(
                 title = { Text("Notas da mídia") },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-                navigationIcon = { IconButton(onClick = { act.voltar() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar sem salvar") } },
+                navigationIcon = { IconButton(onClick = { act.voltar() }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Voltar sem salvar") } },
                 actions = { TextButton(enabled = carregado, onClick = { salvar() }) { Text("Salvar") } },
             )
         },
@@ -130,7 +131,7 @@ fun TelaEditorDeNotas(act: MainActivity, id: String) {
                 listOf(0xFFF08300.toInt(), 0xFFFFFFFF.toInt(), 0xFF000000.toInt(), 0xFFE5484D.toInt(), 0xFF3E8BFF.toInt()).forEach { c ->
                     Box(
                         Modifier.size(28.dp).clip(CircleShape).background(Color(c))
-                            .border(if (!borracha && cor == c) 3.dp else 1.dp, if (!borracha && cor == c) Cores.laranjaSuave else Color.Gray, CircleShape)
+                            .border(if (!borracha && cor == c) 3.dp else 1.dp, if (!borracha && cor == c) MaterialTheme.colorScheme.primary else Color.Gray, CircleShape)
                             .clickable { cor = c; borracha = false },
                     )
                 }

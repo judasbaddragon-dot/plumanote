@@ -24,6 +24,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -82,47 +91,44 @@ fun TelaMidia(act: MainActivity, id: String) {
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
-            TopAppBar(
-                title = { Text(if (atual.type == Tipo.VIDEO) "Vídeo" else "Mídia") },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-                navigationIcon = { IconButton(onClick = { act.voltar() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } },
-                actions = {
-                    TextButton(onClick = { escopo.launch { repo.fixar(id, !atual.pinned) } }) { Text(if (atual.pinned) "📌 fixado" else "📌 fixar") }
-                    IconButton(onClick = { repo.arquivo(atual.filePath)?.let { compartilharArquivo(ctx, it, atual.mime ?: "image/*") } }) { Icon(Icons.Filled.Share, "Compartilhar") }
-                    IconButton(onClick = {
-                        escopo.launch { repo.paraLixeira(listOf(id)) }
-                        toast(ctx, "Foi para a lixeira (dá para desfazer lá por 30 dias)")
-                        act.voltar()
-                    }) { Icon(Icons.Filled.Delete, "Mandar para a lixeira") }
+            BarraDeFicha(
+                act, atual,
+                buildList {
+                    add((if (atual.hasHiddenNote) "Editar notas" else "Escrever ou desenhar nota") to { act.abrir(Tela.EditorDeNotas(id)) })
+                    add("Copiar" to { repo.arquivo(atual.filePath)?.let { f -> copiarMidia(ctx, f); toast(ctx, "Copiado") }; Unit })
+                    add("Compartilhar" to { repo.arquivo(atual.filePath)?.let { compartilharArquivo(ctx, it, atual.mime ?: "image/*") }; Unit })
+                    atual.linkedItemId?.let { l -> add("Ver texto ligado" to { act.abrir(Tela.Texto(l)) }) }
+                    if (RegrasDeTexto.temJapones(corpo)) add("Exportar para cartões (CSV)" to { exportarCartoes(act, listOf(corpo)) })
                 },
             )
         },
     ) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             val proporcao = if ((atual.width ?: 0) > 0 && (atual.height ?: 0) > 0) atual.width!!.toFloat() / atual.height!! else 1f
             val player = if (atual.type == Tipo.VIDEO) lembrarPlayer(atual) else null
             Box(Modifier.fillMaxWidth().heightIn(max = 560.dp), contentAlignment = Alignment.Center) {
                 // O Box tem a mesma proporção da mídia: assim os traços (0..1) caem no lugar certo.
-                Box(Modifier.aspectRatio(proporcao.coerceIn(0.2f, 5f), matchHeightConstraintsFirst = proporcao < 1f)) {
+                Box(Modifier.aspectRatio(proporcao.coerceIn(0.2f, 5f), matchHeightConstraintsFirst = proporcao < 1f).clip(RoundedCornerShape(24.dp))) {
                     if (player != null) SuperficieDoVideo(player) { vendoNotas = it && atual.hasHiddenNote }
                     else ImagemComZoom(atual, { vendoNotas = it && atual.hasHiddenNote })
                     if (vendoNotas) NotasPorCima(anotacao?.body ?: "", tracos)
                 }
             }
             if (player != null) ControlesDoVideo(player, atual)
-            Dica(if (atual.hasHiddenNote) "Segure a mídia para ver as notas · pinça para zoom" else "Sem notas. Toque em “Notas” para escrever ou desenhar.")
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = { act.abrir(Tela.EditorDeNotas(id)) }) { Text(if (atual.hasHiddenNote) "✎ Editar notas" else "✎ Notas") }
-                TextButton(onClick = { repo.arquivo(atual.filePath)?.let { f -> copiarMidia(ctx, f); toast(ctx, "Copiado") } }) { Text("Copiar") }
-                atual.linkedItemId?.let { l -> TextButton(onClick = { act.abrir(Tela.Texto(l)) }) { Text("ver texto ligado") } }
-            }
             val tamanho = atual.byteSize?.let { b -> if (b > 1_000_000) "%.1f MB".format(b / 1_000_000.0) else "${b / 1000} KB" } ?: ""
-            Dica("origem: ${Origem.rotulo(atual.source)}  ·  ${quando(atual.createdAt)}  ·  $tamanho" + if (atual.type == Tipo.VIDEO) "  ·  ${duracao(atual.durationMs)}" else "")
-
-            Titulo("Texto da mídia (OCR ou legenda)")
-            OutlinedTextField(corpo, { corpo = it }, modifier = Modifier.fillMaxWidth(), minLines = 2, placeholder = { Text("sem texto") })
-            if (RegrasDeTexto.temJapones(corpo)) TextButton(onClick = { exportarCartoes(act, listOf(corpo)) }) { Text("Exportar para cartões (CSV)") }
-            Organizacao(atual)
+            Dica(
+                (if (atual.hasHiddenNote) "Segure para ver as notas · " else "") +
+                    "${Origem.rotulo(atual.source)} · ${quando(atual.createdAt)} · $tamanho" + if (atual.type == Tipo.VIDEO) " · ${duracao(atual.durationMs)}" else "",
+            )
+            Spacer(Modifier.height(12.dp))
+            TextField(
+                corpo, { corpo = it }, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)), minLines = 2,
+                placeholder = { Text("Texto da mídia (OCR ou legenda)") },
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = corDoCartao(), unfocusedContainerColor = corDoCartao(),
+                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                ),
+            )
             Folga()
         }
     }
@@ -175,7 +181,11 @@ private fun SuperficieDoVideo(player: ExoPlayer, aoSegurar: (Boolean) -> Unit) {
                 aoTocar = { if (player.isPlaying) player.pause() else player.play() },
             ),
         )
-        if (!tocando) Text("▶", Modifier.align(Alignment.Center), fontSize = 42.sp, color = Color.White.copy(alpha = 0.8f))
+        if (!tocando) Icon(
+            Icons.Outlined.PlayArrow, "Tocar",
+            Modifier.align(Alignment.Center).size(64.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)).padding(14.dp),
+            tint = Color.White,
+        )
     }
 }
 

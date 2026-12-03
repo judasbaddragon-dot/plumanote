@@ -17,6 +17,7 @@ object Origem {
     const val CAPTURE = "capture"
     const val CLIPBOARD = "clipboard"
     const val SCREENSHOT = "screenshot"
+    const val SELECTION = "selection"
     const val MANUAL = "manual"
 
     fun rotulo(o: String) = when (o) {
@@ -24,6 +25,7 @@ object Origem {
         CAPTURE -> "recorte"
         CLIPBOARD -> "área de transferência"
         SCREENSHOT -> "captura de tela"
+        SELECTION -> "seleção de texto"
         else -> "escrito no app"
     }
 }
@@ -40,7 +42,7 @@ const val COR_PADRAO = 0xFFF08300.toInt()
  */
 @Entity(
     tableName = "items",
-    indices = [Index("createdAt"), Index("type"), Index("deletedAt"), Index("pinned"), Index("contentHash")],
+    indices = [Index("createdAt"), Index("type"), Index("deletedAt"), Index("pinned"), Index("contentHash"), Index("tabId")],
 )
 data class Item(
     @PrimaryKey val id: String,
@@ -70,9 +72,18 @@ data class Item(
     val hasHiddenNote: Boolean = false,
     /** SHA-256 do conteúdo, para não salvar duas vezes a mesma coisa. */
     val contentHash: String? = null,
+    /**
+     * Aba criada pelo usuário (1.1). Null = o item fica na aba padrão do tipo (Texto ou Mídia).
+     * Um item mora numa aba só.
+     */
+    val tabId: String? = null,
 ) {
     val ehMidia get() = type == Tipo.IMAGE || type == Tipo.VIDEO
 }
+
+/** Aba criada e renomeada pelo usuário (1.1), além das fixas Texto e Mídia. */
+@Entity(tableName = "abas")
+data class Aba(@PrimaryKey val id: String, val name: String, val position: Int = 0)
 
 @Entity(tableName = "folders")
 data class Pasta(@PrimaryKey val id: String, val name: String, val color: Int = COR_PADRAO, val createdAt: Long = 0)

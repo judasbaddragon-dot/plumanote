@@ -97,7 +97,9 @@ class JobDeCapturas : JobService() {
 /** Depois de reiniciar o celular, o job de conteúdo precisa ser agendado de novo. */
 class AoLigarOCelular : android.content.BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: android.content.Intent) {
-        if (intent.action == android.content.Intent.ACTION_BOOT_COMPLETED && (ctx.applicationContext as PlumaApp).ajustes.importarCapturas)
-            ImportadorDeCapturas.agendar(ctx)
+        if (intent.action != android.content.Intent.ACTION_BOOT_COMPLETED) return
+        if ((ctx.applicationContext as PlumaApp).ajustes.importarCapturas) ImportadorDeCapturas.agendar(ctx)
+        // 1.1: a bolha volta sozinha depois de reiniciar, se estiver ligada.
+        runCatching { app.toryu.plumanote.bolha.BolhaService.garantir(ctx) }
     }
 }

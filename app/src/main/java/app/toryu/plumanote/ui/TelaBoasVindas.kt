@@ -72,7 +72,7 @@ fun TelaBoasVindas(aoComecar: () -> Unit) {
 @Composable
 private fun Bloco(titulo: String, texto: String) {
     Column(Modifier.padding(bottom = 14.dp)) {
-        Text(titulo, fontSize = 16.sp, color = Cores.laranjaSuave)
+        Text(titulo, fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
         Text(texto, fontSize = 14.sp)
     }
 }

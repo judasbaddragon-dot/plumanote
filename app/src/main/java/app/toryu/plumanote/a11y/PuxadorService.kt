@@ -14,17 +14,23 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
+import kotlinx.coroutines.delay
 import android.widget.Toast
 import app.toryu.plumanote.PlumaApp
 import app.toryu.plumanote.capture.OverlayDeRecorte
 import app.toryu.plumanote.data.Ajustes
+import app.toryu.plumanote.logic.RegrasDeColar
 import kotlin.math.abs
 
 /**
- * Serviço de acessibilidade do PlumaNote. Ele faz só duas coisas, e só quando o puxador é tocado:
+ * Serviço de acessibilidade do PlumaNote. Ele só age quando o usuário toca no puxador ou na bolha:
  *  1. tira um print da tela (takeScreenshot, Android 11+), sem o aviso de "gravar a tela" a cada vez;
- *  2. lê os textos que estão na tela naquele instante, para pegar até texto que não dá para selecionar.
+ *  2. lê os textos que estão na tela naquele instante, para pegar até texto que não dá para selecionar;
+ *  3. (1.1) cola o item escolhido no painel da bolha no campo em que o usuário estava digitando.
  * Ele NÃO lê eventos, NÃO grava digitação e NÃO roda nada sozinho em segundo plano.
  *
  * O puxador e o overlay de recorte usam janelas do tipo TYPE_ACCESSIBILITY_OVERLAY, que o próprio
@@ -147,6 +153,54 @@ class PuxadorService : AccessibilityService(), SharedPreferences.OnSharedPrefere
         puxador?.visibility = View.VISIBLE
         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
     }
+
+    // ------------------------------------------------------------------ Colar (bolha, 1.1)
+
+    /**
+     * O campo de texto em que o usuário estava digitando (foco de entrada), em qualquer janela
+     * de app. Só é procurado quando ele toca num item da bolha.
+     */
+    private fun campoFocado(): AccessibilityNodeInfo? {
+        rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable }?.let { return it }
+        for (w in windows) {
+            if (w.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
+            w.root?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable }?.let { return it }
+        }
+        return null
+    }
+
+    private fun textoDoCampo(n: AccessibilityNodeInfo): String = if (n.isShowingHintText) "" else n.text?.toString() ?: ""
+
+    /**
+     * Cola [texto] no campo focado. Primeiro tenta o Colar normal (ACTION_PASTE, com o texto já na
+     * área de transferência). Se o app ignorar, escreve direto (ACTION_SET_TEXT), inserindo na posição
+     * do cursor. Devolve false se não houver campo focado.
+     */
+    suspend fun colarTexto(texto: String): Boolean {
+        val no = campoFocado() ?: return false
+        val antes = textoDoCampo(no)
+        val ini0 = no.textSelectionStart; val fim0 = no.textSelectionEnd
+        if (no.performAction(AccessibilityNodeInfo.ACTION_PASTE)) {
+            delay(180)
+            no.refresh()
+            if (textoDoCampo(no) != antes) return true
+        }
+        val (novo, pos) = RegrasDeColar.inserir(antes, ini0, fim0, texto)
+        val ok = no.performAction(
+            AccessibilityNodeInfo.ACTION_SET_TEXT,
+            Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, novo) },
+        )
+        if (ok) {
+            no.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, pos)
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, pos)
+            })
+        }
+        return ok
+    }
+
+    /** Colar o que já está na área de transferência (usado para imagens com Uri). */
+    fun colarDaAreaDeTransferencia(): Boolean = campoFocado()?.performAction(AccessibilityNodeInfo.ACTION_PASTE) ?: false
 
     companion object {
         /** O serviço em execução (ou null se a acessibilidade estiver desligada). */

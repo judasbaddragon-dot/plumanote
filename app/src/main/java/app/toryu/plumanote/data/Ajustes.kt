@@ -59,7 +59,34 @@ class Ajustes(ctx: Context) {
         get() = prefs.getBoolean("avisoClip", false)
         set(v) = prefs.edit().putBoolean("avisoClip", v).apply()
 
+    // ---------------- 1.1
+
+    /** Usar as cores do sistema (Material You) quando o Android oferece. */
+    var corDinamica: Boolean
+        get() = prefs.getBoolean("corDinamica", true)
+        set(v) = prefs.edit().putBoolean("corDinamica", v).apply()
+
+    /** Bolha flutuante ligada (desligada por padrão; precisa de "Aparecer sobre outros apps"). */
+    var bolhaAtiva: Boolean
+        get() = prefs.getBoolean(BOLHA_ATIVA, false)
+        set(v) = prefs.edit().putBoolean(BOLHA_ATIVA, v).apply()
+
+    /** Posição da bolha: borda (direita/esquerda) e altura de 0 a 1. */
+    var bolhaDireita: Boolean
+        get() = prefs.getBoolean("bolhaDireita", true)
+        set(v) = prefs.edit().putBoolean("bolhaDireita", v).apply()
+
+    var bolhaAltura: Float
+        get() = prefs.getFloat("bolhaAltura", 0.62f)
+        set(v) = prefs.edit().putFloat("bolhaAltura", v).apply()
+
+    /** Última aba aberta no painel da bolha ("texto", "midia" ou o id de uma aba do usuário). */
+    var abaDoPainel: String
+        get() = prefs.getString("abaDoPainel", "texto")!!
+        set(v) = prefs.edit().putString("abaDoPainel", v).apply()
+
     companion object {
+        const val BOLHA_ATIVA = "bolhaAtiva"
         const val PUXADOR_ATIVO = "puxadorAtivo"
         const val PUXADOR_DIREITA = "puxadorDireita"
         const val PUXADOR_MEDIO = "puxadorMedio"

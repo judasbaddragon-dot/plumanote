@@ -4,7 +4,16 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material3.Icon
+import app.toryu.plumanote.bolha.BolhaService
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -85,7 +94,10 @@ fun abrirInfoDoApp(ctx: Context) = ctx.startActivity(
 const val DICA_SAMSUNG = "Para deixar o PlumaNote no topo do Compartilhar: abra o painel Compartilhar em qualquer app, " +
     "mantenha pressionado o ícone do PlumaNote (ou toque no lápis/Editar do painel) e escolha Fixar."
 
-/** Ajustes (seção 7.9) + Personalizar (padrão do Laboratório: ícone, nome, atalho e fundo). */
+/**
+ * Ajustes (seção 7.9), reorganizados na 1.1: à vista só o que se usa (bolha, recorte, aparência,
+ * dados). O resto fica fechado em "Avançado".
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TelaAjustes(act: MainActivity) {
@@ -95,12 +107,21 @@ fun TelaAjustes(act: MainActivity) {
     val escopo = rememberCoroutineScope()
 
     var acess by remember { mutableStateOf(acessibilidadeLigada(ctx)) }
-    LifecycleResumeEffect(Unit) { acess = acessibilidadeLigada(ctx); onPauseOrDispose { } }
+    var sobrepor by remember { mutableStateOf(Settings.canDrawOverlays(ctx)) }
+    var bolha by remember { mutableStateOf(a.bolhaAtiva) }
+    // Ao voltar das telas do Android (acessibilidade, sobreposição), relê as permissões.
+    LifecycleResumeEffect(Unit) {
+        acess = acessibilidadeLigada(ctx); sobrepor = Settings.canDrawOverlays(ctx)
+        if (bolha && sobrepor) BolhaService.garantir(ctx)
+        onPauseOrDispose { }
+    }
     var puxAtivo by remember { mutableStateOf(a.puxadorAtivo) }
     var direita by remember { mutableStateOf(a.puxadorDireita) }
     var medio by remember { mutableStateOf(a.puxadorMedio) }
     var capturas by remember { mutableStateOf(a.importarCapturas) }
     var clip by remember { mutableStateOf(a.lerAreaDeTransferencia) }
+    var dinamica by remember { mutableStateOf(a.corDinamica) }
+    var avancado by remember { mutableStateOf(false) }
     var restaurarUri by remember { mutableStateOf<Uri?>(null) }
     var esvaziar by remember { mutableStateOf(false) }
 
@@ -108,6 +129,7 @@ fun TelaAjustes(act: MainActivity) {
         if (ImportadorDeCapturas.temPermissao(ctx)) { ImportadorDeCapturas.ligar(ctx); capturas = true; toast(ctx, "Capturas novas vão entrar em Mídia.") }
         else if (r.isNotEmpty()) toast(ctx, "Sem acesso a todas as fotos, não dá para importar sozinho. Escolha “Permitir tudo”.")
     }
+    val pedirAviso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val exportar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) escopo.launch {
             val ok = runCatching { ctx.contentResolver.openOutputStream(uri)!!.use { CopiaDeSeguranca(ctx, app.repo).exportar(it) } }.isSuccess
@@ -119,58 +141,95 @@ fun TelaAjustes(act: MainActivity) {
     Scaffold(containerColor = Color.Transparent, topBar = { BarraSimples(act, "Ajustes") }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
 
-            Titulo("Puxador")
-            Text(if (acess) "Serviço de acessibilidade: ligado ✓" else "Serviço de acessibilidade: desligado", color = if (acess) Cores.laranjaSuave else MaterialTheme.colorScheme.onSurfaceVariant)
-            if (!acess) {
-                Dica("O puxador precisa do serviço de acessibilidade do PlumaNote. Como o app foi instalado por fora da loja, antes libere: Informações do app > ⋮ > Permitir configurações restritas.")
-                Row { TextButton(onClick = { abrirInfoDoApp(ctx) }) { Text("1. Configurações restritas") }; TextButton(onClick = { abrirAcessibilidade(ctx) }) { Text("2. Acessibilidade") } }
+            Grupo("Bolha") {
+                LinhaComChave("Bolha flutuante", "Um toque abre seus recortes por cima de qualquer app", bolha) { liga ->
+                    bolha = liga; a.bolhaAtiva = liga
+                    sobrepor = Settings.canDrawOverlays(ctx)
+                    if (liga) {
+                        if (!Settings.canDrawOverlays(ctx)) abrirSobreposicao(ctx)
+                        else BolhaService.garantir(ctx)
+                        if (Build.VERSION.SDK_INT >= 33) pedirAviso.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    } else BolhaService.parar(ctx)
+                }
+                if (bolha && !sobrepor) Passo("Permita “Aparecer sobre outros apps” para a bolha surgir.", "Permitir") { abrirSobreposicao(ctx) }
+                if (bolha && !acess) Passo("Para colar direto no campo, ligue a acessibilidade da Pluma. Sem ela, tocar num item só copia.", "Ligar") { abrirAcessibilidade(ctx) }
             }
-            LinhaComChave("Ativo", puxAtivo) { puxAtivo = it; a.puxadorAtivo = it }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Lado: ", Modifier.width(96.dp))
-                Pilula("direita", direita) { direita = true; a.puxadorDireita = true }
-                Pilula("esquerda", !direita) { direita = false; a.puxadorDireita = false }
+
+            Grupo("Recorte da tela") {
+                LinhaComChave("Puxador na borda", if (acess) "Toque para congelar a tela, recortar e ler o texto" else "Precisa da acessibilidade da Pluma", puxAtivo && acess) { liga ->
+                    puxAtivo = liga; a.puxadorAtivo = liga
+                    if (liga && !acess) abrirAcessibilidade(ctx)
+                }
+                if (!acess) Passo("Instalado por fora da loja? Antes libere em Informações do app › ⋮ › Permitir configurações restritas.", "Abrir") { abrirInfoDoApp(ctx) }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Tamanho: ", Modifier.width(96.dp))
-                Pilula("fino", !medio) { medio = false; a.puxadorMedio = false }
-                Pilula("médio", medio) { medio = true; a.puxadorMedio = true }
+
+            Grupo("Aparência") {
+                if (Build.VERSION.SDK_INT >= 31) LinhaComChave("Cores do sistema", "Material You, a partir do papel de parede", dinamica) {
+                    dinamica = it; a.corDinamica = it; act.recreate()
+                }
+                SecaoFundo()
             }
-            Dica("Arraste o puxador para cima/baixo; leve até o outro lado da tela para trocar de borda. Se ele sumir depois de um tempo, deixe o PlumaNote “sem restrições” na bateria (Informações do app > Bateria).")
-            if (acess) TextButton(onClick = { PuxadorService.ativo?.capturar() ?: toast(ctx, "Serviço ainda iniciando…") }) { Text("Testar recorte agora") }
 
-            Titulo("Compartilhar")
-            Dica(DICA_SAMSUNG)
+            Grupo("Ícone e nome") { SecaoIconeENome() }
 
-            Titulo("Capturas de tela")
-            LinhaComChave("Importar capturas novas da pasta Screenshots", capturas) { liga ->
-                if (liga) {
-                    if (ImportadorDeCapturas.temPermissao(ctx)) { ImportadorDeCapturas.ligar(ctx); capturas = true }
-                    else pedirFotos.launch(arrayOf(ImportadorDeCapturas.permissao))
-                } else { ImportadorDeCapturas.desligar(ctx); capturas = false }
+            Grupo("Dados") {
+                LinhaDeAcao("Exportar cópia de segurança", "Um .zip com textos, mídias e notas. Você escolhe onde guardar.") {
+                    exportar.launch("plumanote-${LocalDate.now()}.plumanote.zip")
+                }
+                LinhaDeAcao("Restaurar de um arquivo", null) { abrirCopia.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }
             }
-            Dica("Só entram as capturas tiradas depois de ligar. Ficam em Mídia, com origem “captura de tela”. O original continua na galeria.")
 
-            Titulo("Área de transferência")
-            LinhaComChave("Salvar o que estiver copiado ao abrir o app", clip) { clip = it; a.lerAreaDeTransferencia = it }
-            Dica("O Android só deixa ler a área de transferência com o app aberto. Para o resto, use Compartilhar ou o puxador.")
+            // ---------------- Avançado (fechado por padrão)
+            Row(
+                Modifier.fillMaxWidth().padding(top = 20.dp).clip(RoundedCornerShape(24.dp)).clickable { avancado = !avancado }.padding(horizontal = 4.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Avançado", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                Icon(if (avancado) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, null, tint = MaterialTheme.colorScheme.primary)
+            }
+            AnimatedVisibility(avancado) {
+                Column {
+                    Grupo {
+                        Text("Puxador", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+                        FlowRow {
+                            Pilula("Direita", direita) { direita = true; a.puxadorDireita = true }
+                            Pilula("Esquerda", !direita) { direita = false; a.puxadorDireita = false }
+                            Pilula("Fino", !medio) { medio = false; a.puxadorMedio = false }
+                            Pilula("Médio", medio) { medio = true; a.puxadorMedio = true }
+                        }
+                        Dica("Arraste o puxador para cima ou para baixo; leve até o outro lado para trocar de borda. Se ele sumir com o tempo, deixe a Pluma “sem restrições” na bateria.")
+                        if (acess) TextButton(onClick = { PuxadorService.ativo?.capturar() ?: toast(ctx, "Serviço ainda iniciando…") }) { Text("Testar recorte agora") }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Grupo {
+                        LinhaComChave("Importar capturas de tela", "Só as tiradas depois de ligar. O original fica na galeria.", capturas) { liga ->
+                            if (liga) {
+                                if (ImportadorDeCapturas.temPermissao(ctx)) { ImportadorDeCapturas.ligar(ctx); capturas = true }
+                                else pedirFotos.launch(arrayOf(ImportadorDeCapturas.permissao))
+                            } else { ImportadorDeCapturas.desligar(ctx); capturas = false }
+                        }
+                        LinhaComChave("Salvar o copiado ao abrir o app", "O Android só deixa ler com o app (ou a bolha) aberto.", clip) { clip = it; a.lerAreaDeTransferencia = it }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Grupo { SecaoAtalhoENomeLivre() }
+                    Spacer(Modifier.height(10.dp))
+                    Grupo {
+                        Text("Compartilhar no topo (Samsung)", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp))
+                        Dica(DICA_SAMSUNG)
+                        Spacer(Modifier.height(8.dp))
+                        LinhaDeAcao("Esvaziar lixeira", null) { esvaziar = true }
+                        LinhaDeAcao("Ver as boas-vindas de novo", null) { a.onboardingVisto = false; act.abrir(Tela.BoasVindas) }
+                    }
+                }
+            }
 
-            Titulo("Revisão do dia")
-            Dica("Só manual: abra pelo botão ✂ Revisão do dia na tela inicial. Não há lembrete nem notificação.")
-
-            Titulo("Dados")
-            OutlinedButton(onClick = { exportar.launch("plumanote-${LocalDate.now()}.plumanote.zip") }) { Text("Exportar cópia de segurança") }
-            OutlinedButton(onClick = { abrirCopia.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }) { Text("Restaurar de um arquivo") }
-            OutlinedButton(onClick = { esvaziar = true }) { Text("Esvaziar lixeira") }
-            Dica("A cópia é um .zip com textos, mídias e notas. Você escolhe onde guardar; o app não envia nada para nuvem nenhuma.")
-
-            SecaoPersonalizar()
-
-            Titulo("Sobre")
-            Text("PlumaNote ${BuildConfig.VERSION_NAME} · licença MIT · código aberto", fontSize = 14.sp)
-            TextButton(onClick = { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/judasbaddragon-dot/plumanote"))) } }) { Text("github.com/judasbaddragon-dot/plumanote") }
-            Text("Tudo fica neste aparelho.", color = Cores.laranjaSuave)
-            TextButton(onClick = { a.onboardingVisto = false; act.abrir(Tela.BoasVindas) }) { Text("Ver as boas-vindas de novo") }
+            Spacer(Modifier.height(24.dp))
+            Text(
+                "PlumaNote ${BuildConfig.VERSION_NAME} · MIT · tudo fica neste aparelho",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().clickable { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/judasbaddragon-dot/plumanote"))) } }.padding(4.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
             Folga()
         }
     }
@@ -198,6 +257,11 @@ fun TelaAjustes(act: MainActivity) {
     )
 }
 
+/** Tela do Android "Aparecer sobre outros apps" para a Pluma. */
+fun abrirSobreposicao(ctx: Context) = ctx.startActivity(
+    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+)
+
 private fun restaurar(ctx: Context, uri: Uri, substituir: Boolean) {
     val app = ctx.applicationContext as PlumaApp
     app.escopo.launch {
@@ -208,102 +272,140 @@ private fun restaurar(ctx: Context, uri: Uri, substituir: Boolean) {
     }
 }
 
+/** Uma linha com chave liga/desliga. A linha inteira é tocável (não só a chavinha). */
 @Composable
-private fun LinhaComChave(rotulo: String, ligado: Boolean, aoMudar: (Boolean) -> Unit) {
-    // A linha inteira é tocável (não só a chavinha).
+fun LinhaComChave(rotulo: String, detalhe: String?, ligado: Boolean, aoMudar: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().toggleable(ligado, role = Role.Switch, onValueChange = aoMudar).padding(vertical = 4.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).toggleable(ligado, role = Role.Switch, onValueChange = aoMudar).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(rotulo, Modifier.weight(1f)); Switch(ligado, null)
+        Column(Modifier.weight(1f)) {
+            Text(rotulo, style = MaterialTheme.typography.bodyLarge)
+            if (detalhe != null) Text(detalhe, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(ligado, null)
+    }
+}
+
+/** Uma linha que faz uma coisa ao tocar (sem botão quadrado). */
+@Composable
+fun LinhaDeAcao(rotulo: String, detalhe: String?, aoTocar: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = aoTocar).padding(vertical = 12.dp)) {
+        Text(rotulo, style = MaterialTheme.typography.bodyLarge)
+        if (detalhe != null) Text(detalhe, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Um passo pendente (permissão), com um botão macio. */
+@Composable
+private fun Passo(texto: String, botao: String, aoTocar: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)).padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(texto, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.weight(1f))
+        TextButton(onClick = aoTocar) { Text(botao) }
     }
 }
 
 /**
- * Personalizar (padrão dos APKs do Laboratório): nome dentro do app, ícone e nome no celular
- * (presets via activity-alias), atalho com nome e foto livres, e fundo do app (decisão 5).
+ * Personalizar (padrão dos APKs do Laboratório), dividido em três partes na 1.1:
+ * fundo (Aparência), ícone e nome no celular (à vista) e atalho/nome livre (Avançado).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SecaoPersonalizar() {
+fun SecaoFundo() {
     val ctx = LocalContext.current
-    var icone by remember { mutableStateOf(Personalizar.icone(ctx)) }
-    var chaveNome by remember { mutableStateOf(Personalizar.chaveDoNome(ctx)) }
-    var nomeLivre by remember { mutableStateOf(Personalizar.nomeLivre(ctx)) }
     var tipoFundo by remember { mutableStateOf(Personalizar.tipoDeFundo(ctx)) }
-    var escurecer by remember { mutableFloatStateOf(Personalizar.escurecimento(ctx)) }
-    var rotuloAtalho by remember { mutableStateOf(Personalizar.nomeExibido(ctx)) }
-    var fotoAtalho by remember { mutableStateOf<Uri?>(null) }
-    val previas = remember { Personalizar.icones.associate { (k, _) -> k to ctx.getDrawable(Personalizar.iconeRes(k))!!.toBitmap(144, 144).asImageBitmap() } }
-    val previaFoto = remember(fotoAtalho) { fotoAtalho?.let { Personalizar.abrirReduzida(ctx, it, 300)?.asImageBitmap() } }
-    val mudou = icone != Personalizar.icone(ctx) || chaveNome != Personalizar.chaveDoNome(ctx)
-
+    var veu by remember { mutableFloatStateOf(Personalizar.escurecimento(ctx)) }
     val escolherFundo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) { if (Personalizar.salvarImagemDeFundo(ctx, uri)) tipoFundo = "imagem" else toast(ctx, "Não consegui abrir essa imagem.") }
     }
-    val escolherFoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) fotoAtalho = uri }
-
-    Titulo("Personalizar · nome dentro do app")
-    OutlinedTextField(
-        nomeLivre, { nomeLivre = it; Personalizar.definirNomeLivre(ctx, it) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-        placeholder = { Text(Personalizar.nomes.first { it.first == chaveNome }.second) },
-    )
-
-    Titulo("Personalizar · nome e ícone no celular")
-    FlowRow { Personalizar.nomes.forEach { (k, r) -> Pilula(r, k == chaveNome) { chaveNome = k } } }
-    Row(Modifier.horizontalScroll(rememberScrollState())) {
-        Personalizar.icones.forEach { (k, r) ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(end = 12.dp).clickable { icone = k }) {
-                Image(
-                    previas[k]!!, r,
-                    Modifier.size(56.dp).clip(CircleShape).border(if (k == icone) 3.dp else 0.dp, if (k == icone) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape),
-                )
-                Text(r, fontSize = 11.sp)
-            }
-        }
-    }
-    Spacer(Modifier.height(8.dp))
-    Button(enabled = mudou, onClick = {
-        Personalizar.aplicarIconeENome(ctx, icone, chaveNome)
-        toast(ctx, "Pronto! O ícone muda em alguns segundos. Se sumir da tela inicial, adicione de novo.")
-    }) { Text("Aplicar ícone e nome") }
-    Dica("O Android só aceita nomes e ícones que já vêm no app. Para um nome livre ou uma foto sua, use o atalho abaixo.")
-
-    Titulo("Personalizar · atalho com nome e foto seus")
-    OutlinedTextField(rotuloAtalho, { rotuloAtalho = it }, singleLine = true, label = { Text("Nome do atalho") }, modifier = Modifier.fillMaxWidth())
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-        val p = previaFoto
-        if (p != null) Image(p, null, Modifier.size(48.dp).clip(CircleShape), contentScale = ContentScale.Crop)
-        else Image(previas[icone]!!, null, Modifier.size(48.dp).clip(CircleShape))
-        Spacer(Modifier.width(12.dp))
-        TextButton(onClick = { escolherFoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text("Escolher foto") }
-        if (fotoAtalho != null) TextButton(onClick = { fotoAtalho = null }) { Text("Tirar foto") }
-    }
-    Button(enabled = rotuloAtalho.isNotBlank(), onClick = {
-        val ok = runCatching { Personalizar.fixarAtalho(ctx, rotuloAtalho.trim(), fotoAtalho) }.getOrDefault(false)
-        toast(ctx, if (ok) "Confirme na janela do celular para colocar o atalho na tela inicial." else "Este launcher não aceita atalhos fixados.")
-    }) { Text("Criar atalho na tela inicial") }
-
-    Titulo("Personalizar · fundo do app")
+    Text("Fundo", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 10.dp, bottom = 8.dp))
     FlowRow {
         Pilula("Nenhum", tipoFundo == "nenhum") { tipoFundo = "nenhum"; Personalizar.definirFundo(ctx, "nenhum") }
-        Pilula("Cor sólida", tipoFundo == "cor") { tipoFundo = "cor"; Personalizar.definirFundo(ctx, "cor") }
-        Pilula("Imagem da galeria", tipoFundo == "imagem") { escolherFundo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+        Pilula("Cor", tipoFundo == "cor") { tipoFundo = "cor"; Personalizar.definirFundo(ctx, "cor") }
+        Pilula(if (tipoFundo == "imagem") "Trocar imagem" else "Imagem", tipoFundo == "imagem") { escolherFundo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     }
-    if (tipoFundo == "cor") {
-        val cores = listOf(0xFF2A1A0C, 0xFF3A0E2A, 0xFF0E1E4A, 0xFF0B3326, 0xFF24104A, 0xFF5A3A0E, 0xFF000000, 0xFF6B3A10, 0xFFF08300, 0xFFFFFFFF)
-        Row(Modifier.horizontalScroll(rememberScrollState())) {
+    AnimatedVisibility(tipoFundo == "cor") {
+        // Tons suaves (claros e escuros): o véu do tema por cima mantém o texto legível.
+        val cores = listOf(0xFFFFE7D1, 0xFFF6E3EC, 0xFFE2ECF8, 0xFFE3F1E7, 0xFFEDE6F6, 0xFFF08300, 0xFF2A1A0C, 0xFF0E1E4A, 0xFF0B3326, 0xFF24104A, 0xFF000000)
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
             cores.forEach { c ->
-                androidx.compose.foundation.layout.Box(
-                    Modifier.padding(end = 10.dp).size(38.dp).clip(CircleShape).background(Color(c)).border(1.dp, Color.Gray, CircleShape)
+                Box(
+                    Modifier.padding(end = 10.dp).size(36.dp).clip(CircleShape).background(Color(c)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
                         .clickable { Personalizar.definirFundo(ctx, "cor", Color(c).toArgb()) },
                 )
             }
         }
     }
-    if (tipoFundo == "imagem") TextButton(onClick = { escolherFundo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text("Trocar imagem") }
-    if (tipoFundo != "nenhum") {
-        Text("Escurecer para o texto ficar legível: ${(escurecer * 100).toInt()}%", fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
-        Slider(escurecer, { escurecer = it; Personalizar.definirEscurecimento(ctx, it) }, valueRange = 0f..0.9f)
+    AnimatedVisibility(tipoFundo != "nenhum") {
+        Column {
+            Text("Véu para leitura · ${(veu * 100).toInt()}%", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+            Slider(veu, { veu = it; Personalizar.definirEscurecimento(ctx, it) }, valueRange = 0f..0.9f)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SecaoIconeENome() {
+    val ctx = LocalContext.current
+    var icone by remember { mutableStateOf(Personalizar.icone(ctx)) }
+    var chaveNome by remember { mutableStateOf(Personalizar.chaveDoNome(ctx)) }
+    val previas = remember { Personalizar.icones.associate { (k, _) -> k to ctx.getDrawable(Personalizar.iconeRes(k))!!.toBitmap(144, 144).asImageBitmap() } }
+    val mudou = icone != Personalizar.icone(ctx) || chaveNome != Personalizar.chaveDoNome(ctx)
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp)) {
+        Personalizar.icones.forEach { (k, r) ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(end = 14.dp).clip(RoundedCornerShape(16.dp)).clickable { icone = k }.padding(4.dp)) {
+                Image(
+                    previas[k]!!, r,
+                    Modifier.size(52.dp).clip(CircleShape).border(if (k == icone) 3.dp else 0.dp, if (k == icone) MaterialTheme.colorScheme.primary else Color.Transparent, CircleShape),
+                )
+                Text(r, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+    }
+    FlowRow(Modifier.padding(top = 10.dp)) { Personalizar.nomes.forEach { (k, r) -> Pilula(r, k == chaveNome) { chaveNome = k } } }
+    AnimatedVisibility(mudou) {
+        TextButton(onClick = {
+            Personalizar.aplicarIconeENome(ctx, icone, chaveNome)
+            toast(ctx, "Pronto! O ícone muda em alguns segundos. Se sumir da tela inicial, adicione de novo.")
+        }) { Text("Aplicar ícone e nome") }
+    }
+}
+
+@Composable
+fun SecaoAtalhoENomeLivre() {
+    val ctx = LocalContext.current
+    val icone = remember { Personalizar.icone(ctx) }
+    val chaveNome = remember { Personalizar.chaveDoNome(ctx) }
+    var nomeLivre by remember { mutableStateOf(Personalizar.nomeLivre(ctx)) }
+    var rotuloAtalho by remember { mutableStateOf(Personalizar.nomeExibido(ctx)) }
+    var fotoAtalho by remember { mutableStateOf<Uri?>(null) }
+    val previa = remember { ctx.getDrawable(Personalizar.iconeRes(icone))!!.toBitmap(144, 144).asImageBitmap() }
+    val previaFoto = remember(fotoAtalho) { fotoAtalho?.let { Personalizar.abrirReduzida(ctx, it, 300)?.asImageBitmap() } }
+    val escolherFoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) fotoAtalho = uri }
+
+    Text("Nome dentro do app", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+    OutlinedTextField(
+        nomeLivre, { nomeLivre = it; Personalizar.definirNomeLivre(ctx, it) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+        placeholder = { Text(Personalizar.nomes.first { it.first == chaveNome }.second) }, shape = RoundedCornerShape(16.dp),
+    )
+    Text("Atalho com nome e foto seus", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+    OutlinedTextField(rotuloAtalho, { rotuloAtalho = it }, singleLine = true, label = { Text("Nome do atalho") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp))
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+        val p = previaFoto
+        if (p != null) Image(p, null, Modifier.size(44.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+        else Image(previa, null, Modifier.size(44.dp).clip(CircleShape))
+        Spacer(Modifier.width(8.dp))
+        TextButton(onClick = { escolherFoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text("Foto") }
+        if (fotoAtalho != null) TextButton(onClick = { fotoAtalho = null }) { Text("Tirar") }
+        Spacer(Modifier.weight(1f))
+        TextButton(enabled = rotuloAtalho.isNotBlank(), onClick = {
+            val ok = runCatching { Personalizar.fixarAtalho(ctx, rotuloAtalho.trim(), fotoAtalho) }.getOrDefault(false)
+            toast(ctx, if (ok) "Confirme na janela do celular para colocar o atalho na tela inicial." else "Este launcher não aceita atalhos fixados.")
+        }) { Text("Criar") }
     }
 }

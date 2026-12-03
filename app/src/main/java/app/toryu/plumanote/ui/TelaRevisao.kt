@@ -17,7 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -56,7 +56,6 @@ import app.toryu.plumanote.data.Item
 import app.toryu.plumanote.data.Tipo
 import app.toryu.plumanote.logic.RegrasDaRevisao
 import app.toryu.plumanote.logic.RegrasDeTexto
-import coil.compose.AsyncImage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -87,7 +86,7 @@ fun TelaRevisao(act: MainActivity) {
             TopAppBar(
                 title = { Text("Revisão do dia") },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-                navigationIcon = { IconButton(onClick = { act.voltar() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } },
+                navigationIcon = { IconButton(onClick = { act.voltar() }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Voltar") } },
             )
         },
     ) { pad ->
@@ -119,7 +118,7 @@ fun TelaRevisao(act: MainActivity) {
                     SwipeToDismissBox(estado, backgroundContent = {
                         val esquerda = estado.dismissDirection == SwipeToDismissBoxValue.EndToStart
                         Box(
-                            Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(if (esquerda) Color(0xFF5A1A1A) else Color(0xFF1A4A2A)).padding(horizontal = 16.dp),
+                            Modifier.fillMaxSize().clip(RoundedCornerShape(22.dp)).background(if (esquerda) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 16.dp),
                             contentAlignment = if (esquerda) Alignment.CenterEnd else Alignment.CenterStart,
                         ) { Text(if (esquerda) "lixeira" else "manter") }
                     }) {
@@ -165,12 +164,12 @@ private fun desfazer(snack: SnackbarHostState, escopo: CoroutineScope, ids: List
 @Composable
 private fun LinhaDaRevisao(item: Item, selecionado: Boolean, mantido: Boolean, aoTocar: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surface).clickable { aoTocar() }.padding(8.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(corDoCartao()).clickable { aoTocar() }.padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Checkbox(selecionado, { aoTocar() })
         if (item.ehMidia) {
-            AsyncImage(repo.arquivo(item.thumbPath ?: item.filePath), null, Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
+            Miniatura(item, Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)), 144)
             Spacer(Modifier.width(10.dp))
         }
         Column(Modifier.weight(1f)) {

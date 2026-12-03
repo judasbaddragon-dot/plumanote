@@ -34,8 +34,12 @@ sealed class Salvo {
  * files/annotations (traços). No banco ficam caminhos RELATIVOS a files/, para a cópia
  * de segurança funcionar mesmo depois de reinstalar.
  */
-class Repositorio(private val ctx: Context, val db: PlumaDb) {
-    val dao = db.dao()
+class Repositorio(private val ctx: Context, private val criarDb: () -> PlumaDb) {
+    /** O banco só é aberto no primeiro uso (abertura do app mais rápida). */
+    val db: PlumaDb by lazy(criarDb)
+    val dao by lazy { db.dao() }
+
+    companion object { const val LADO_MINIATURA = 384 }
 
     private val pastaMidia get() = File(ctx.filesDir, "media").apply { mkdirs() }
     private val pastaMiniaturas get() = File(ctx.filesDir, "thumbs").apply { mkdirs() }
@@ -52,7 +56,7 @@ class Repositorio(private val ctx: Context, val db: PlumaDb) {
      * Salva um texto. Se o mesmo texto foi salvo há menos de 2 minutos, não duplica.
      * Texto com japonês ganha a etiqueta 日本語 automaticamente.
      */
-    suspend fun salvarTexto(texto: String, origem: String, titulo: String? = null, ligadoA: String? = null): Salvo = withContext(Dispatchers.IO) {
+    suspend fun salvarTexto(texto: String, origem: String, titulo: String? = null, ligadoA: String? = null, aba: String? = null): Salvo = withContext(Dispatchers.IO) {
         val corpo = texto.trim()
         if (corpo.isEmpty()) return@withContext Salvo.Erro("vazio")
         val hash = RegrasDeTexto.hash(corpo)
@@ -62,7 +66,7 @@ class Repositorio(private val ctx: Context, val db: PlumaDb) {
         }
         val item = Item(
             id = novoId(), type = Tipo.TEXT, body = corpo, title = titulo?.trim()?.takeIf { it.isNotEmpty() },
-            source = origem, createdAt = agora, updatedAt = agora, contentHash = hash, linkedItemId = ligadoA,
+            source = origem, createdAt = agora, updatedAt = agora, contentHash = hash, linkedItemId = ligadoA, tabId = aba,
         )
         dao.inserir(item)
         if (RegrasDeTexto.temJapones(corpo)) adicionarEtiqueta(item.id, RegrasDeTexto.ETIQUETA_JAPONES)
@@ -140,6 +144,7 @@ class Repositorio(private val ctx: Context, val db: PlumaDb) {
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(arq.path, o)
             largura = o.outWidth.takeIf { it > 0 }; altura = o.outHeight.takeIf { it > 0 }
+            miniatura = criarMiniatura(id, arq) ?: rel
         } else {
             // Vídeo: duração, tamanho e uma miniatura (o primeiro quadro), tudo local.
             runCatching {
@@ -175,6 +180,47 @@ class Repositorio(private val ctx: Context, val db: PlumaDb) {
         }
         return Salvo.Novo(dao.item(id) ?: item)
     }
+
+    /**
+     * Miniatura em disco (lado maior ≈ 384 px, JPEG). A lista e a grade só leem essas miniaturas,
+     * nunca o original: abre rápido e gasta pouca memória.
+     */
+    private fun criarMiniatura(id: String, original: File): String? = runCatching {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(original.path, o)
+        var amostra = 1
+        while (maxOf(o.outWidth, o.outHeight) / (amostra * 2) >= LADO_MINIATURA) amostra *= 2
+        val bmp = BitmapFactory.decodeFile(original.path, BitmapFactory.Options().apply { inSampleSize = amostra }) ?: return null
+        val rel = "thumbs/$id.jpg"
+        pastaMiniaturas
+        File(ctx.filesDir, rel).outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 82, it) }
+        bmp.recycle()
+        rel
+    }.getOrNull()
+
+    /** Gera, em segundo plano, as miniaturas que faltam (itens salvos pela 1.0). */
+    suspend fun completarMiniaturas() = withContext(Dispatchers.IO) {
+        for (i in dao.imagensSemMiniatura()) {
+            val arq = arquivo(i.filePath) ?: continue
+            if (!arq.exists()) continue
+            criarMiniatura(i.id, arq)?.let { dao.atualizar(i.copy(thumbPath = it)) }
+        }
+    }
+
+    // ------------------------------------------------------------------ Abas do usuário
+
+    suspend fun criarAba(nome: String): Aba? {
+        val n = nome.trim(); if (n.isEmpty()) return null
+        val a = Aba(novoId(), n, (dao.todasAsAbas().maxOfOrNull { it.position } ?: 0) + 1)
+        dao.gravarAba(a); return a
+    }
+
+    suspend fun renomearAba(a: Aba, nome: String) { if (nome.isNotBlank()) dao.gravarAba(a.copy(name = nome.trim())) }
+
+    suspend fun apagarAba(id: String) { dao.soltarItensDaAba(id); dao.apagarAba(id) }
+
+    /** Move um item para uma aba do usuário (ou de volta para Texto/Mídia com null). */
+    suspend fun moverParaAba(itemId: String, tabId: String?) = dao.moverParaAba(itemId, tabId, System.currentTimeMillis())
 
     private fun extensaoDoNome(uri: Uri): String? = runCatching {
         ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->

@@ -6,14 +6,20 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.lifecycleScope
 import app.toryu.plumanote.PlumaApp
-import app.toryu.plumanote.data.Origem
+import app.toryu.plumanote.bolha.BolhaService
 import app.toryu.plumanote.data.Salvo
-import app.toryu.plumanote.logic.RegrasDeTexto
+import app.toryu.plumanote.clipboard.AreaDeTransferencia
 import app.toryu.plumanote.screenshots.ImportadorDeCapturas
 import kotlinx.coroutines.launch
 
@@ -33,7 +39,8 @@ sealed class Tela {
 
 /** Filtros da tela inicial, guardados fora da tela para sobreviver à navegação. */
 object FiltrosDoInicio {
-    val aba = mutableStateOf(0) // 0 = Texto, 1 = Mídia
+    /** "texto", "midia" ou o id de uma aba criada pelo usuário. */
+    val aba = mutableStateOf("texto")
     val soHoje = mutableStateOf(false)
     val pasta = mutableStateOf<String?>(null)
     val soFixados = mutableStateOf(false)
@@ -61,7 +68,19 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Navegacao() {
         BackHandler(enabled = pilha.size > 1) { voltar() }
-        when (val t = pilha.lastOrNull() ?: Tela.Inicio) {
+        // Troca de tela suave: a nova entra com um leve deslize e esmaecimento.
+        AnimatedContent(
+            targetState = pilha.lastOrNull() ?: Tela.Inicio,
+            transitionSpec = {
+                (fadeIn(tween(220, delayMillis = 40)) + slideInVertically(tween(260)) { it / 24 }) togetherWith fadeOut(tween(120))
+            },
+            label = "telas",
+        ) { t -> TelaAtual(t) }
+    }
+
+    @Composable
+    private fun TelaAtual(t: Tela) {
+        when (t) {
             Tela.Inicio -> TelaInicio(this)
             Tela.Busca -> TelaBusca(this)
             Tela.Revisao -> TelaRevisao(this)
@@ -87,6 +106,8 @@ class MainActivity : ComponentActivity() {
             }
         }
         getSystemService(ClipboardManager::class.java).addPrimaryClipChangedListener(ouvinteDoClipboard)
+        // Religa a bolha se ela estiver ligada nos ajustes (por exemplo depois de atualizar o app).
+        BolhaService.garantir(this)
     }
 
     override fun onPause() {
@@ -102,7 +123,7 @@ class MainActivity : ComponentActivity() {
         if (temFoco) lerAreaDeTransferencia()
     }
 
-    /** Botão "Colar" da tela inicial: salva agora o que estiver copiado (mesmo com a leitura automática desligada). */
+    /** "Salvar o copiado" (menu da tela inicial): salva agora o que estiver copiado (mesmo com a leitura automática desligada). */
     fun colarAgora() {
         if (!lerAreaDeTransferencia(forcar = true)) recado.value = "Nada novo para colar"
     }
@@ -110,28 +131,11 @@ class MainActivity : ComponentActivity() {
     /** Salva o que estiver copiado, uma vez só por conteúdo. Só funciona com o app aberto. */
     private fun lerAreaDeTransferencia(forcar: Boolean = false): Boolean {
         if (!forcar && (!app.ajustes.lerAreaDeTransferencia || !app.ajustes.onboardingVisto)) return false
-        val clip = runCatching { getSystemService(ClipboardManager::class.java).primaryClip }.getOrNull() ?: return false
-        if (clip.itemCount == 0) return false
-        val c = clip.getItemAt(0)
-        // Ignora o que o próprio PlumaNote copiou (botão "Copiar").
-        if (clip.description?.label?.toString() == "PlumaNote") return false
-        val uri = c.uri
-        val mime = if (uri != null) contentResolver.getType(uri) else null
-        val texto = c.text?.toString()
-        val chave = when {
-            uri != null && mime != null && (mime.startsWith("image/") || mime.startsWith("video/")) -> "uri:$uri"
-            !texto.isNullOrBlank() -> "txt:" + RegrasDeTexto.hash(texto)
-            else -> return false
-        }
-        if (!forcar && chave == app.ajustes.ultimoClipboard) return false
-        app.ajustes.ultimoClipboard = chave
+        val c = AreaDeTransferencia.ler(this) ?: return false
+        if (!forcar && c.chave == app.ajustes.ultimoClipboard) return false
         lifecycleScope.launch {
-            val s = if (chave.startsWith("uri:")) app.repo.salvarMidia(uri!!, mime, Origem.CLIPBOARD) else app.repo.salvarTexto(texto!!, Origem.CLIPBOARD)
-            recado.value = when (s) {
-                is Salvo.Novo -> if (s.item.ehMidia) "Copiado salvo em Mídia" else "Copiado salvo em Texto"
-                is Salvo.JaExistia -> if (forcar) "Já estava no PlumaNote" else null
-                is Salvo.Erro -> if (forcar) "Não foi possível salvar" else null
-            }
+            val s = AreaDeTransferencia.salvar(this@MainActivity, c)
+            recado.value = if (s is Salvo.Novo || forcar) AreaDeTransferencia.mensagem(s) else null
         }
         return true
     }

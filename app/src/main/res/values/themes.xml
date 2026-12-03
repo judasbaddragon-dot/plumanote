@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Tema escuro com fundo #14110E (seção 6). As cores do Compose ficam em ui/Tema.kt. -->
-    <style name="Theme.Pluma" parent="android:Theme.Material.NoActionBar">
+    <!-- Tema da janela (antes do Compose desenhar). Claro ou escuro conforme o sistema
+         (values-night). As cores de verdade ficam em ui/Tema.kt. -->
+    <style name="Theme.Pluma" parent="android:Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
         <item name="android:windowBackground">@color/fundo</item>
-        <item name="android:statusBarColor">@color/fundo</item>
-        <item name="android:navigationBarColor">@color/fundo</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:colorAccent">@color/laranja</item>
     </style>
     <!-- Tela invisível do Compartilhar: sem animação, sem fundo. -->

@@ -1,8 +1,12 @@
 package app.toryu.plumanote.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +17,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,33 +30,28 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -65,22 +64,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.toryu.plumanote.PlumaApp
+import app.toryu.plumanote.R
 import app.toryu.plumanote.custom.Personalizar
+import app.toryu.plumanote.data.Aba
 import app.toryu.plumanote.data.Item
 import app.toryu.plumanote.data.Tipo
 import app.toryu.plumanote.logic.RegrasDaRevisao
 import app.toryu.plumanote.logic.RegrasDeTexto
-import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 
-/** Tela inicial (seção 7.2): abas Texto e Mídia, filtros e o botão da Revisão do dia. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Tela inicial (seção 7.2, redesenhada na 1.1): só as abas e a lista.
+ * Tudo o mais fica no menu ⋮ (nova nota, salvar o copiado, revisão, filtros, pastas, lixeira,
+ * ajustes) ou no toque longo de um texto (fixar, copiar, compartilhar, mover, lixeira).
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun TelaInicio(act: MainActivity) {
     val ctx = LocalContext.current
@@ -91,86 +93,90 @@ fun TelaInicio(act: MainActivity) {
     var soFixados by FiltrosDoInicio.soFixados
     val escopo = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
+    var menu by remember { mutableStateOf(false) }
     var novaNota by remember { mutableStateOf(false) }
-    var avisoClip by remember { mutableStateOf(!ajustes.avisoClipboardVisto && ajustes.lerAreaDeTransferencia) }
+    var filtros by remember { mutableStateOf(false) }
+    var acoesDe by remember { mutableStateOf<Item?>(null) }
 
-    val tipos = if (aba == 0) listOf(Tipo.TEXT) else listOf(Tipo.IMAGE, Tipo.VIDEO)
+    val abas by repo.dao.observarAbas().collectAsState(initial = emptyList())
+    // Se a aba escolhida foi apagada, volta para Texto.
+    if (aba != "texto" && aba != "midia" && abas.isNotEmpty() && abas.none { it.id == aba }) aba = "texto"
     val desde = if (soHoje) RegrasDaRevisao.inicioDoDia(System.currentTimeMillis()) else 0L
-    val itens by remember(aba, soHoje, pasta, soFixados) { repo.dao.observarAba(tipos, pasta, desde, soFixados) }.collectAsState(initial = null)
+    val itens by remember(aba, soHoje, pasta, soFixados) {
+        when (aba) {
+            "texto" -> repo.dao.observarAba(listOf(Tipo.TEXT), pasta, desde, soFixados)
+            "midia" -> repo.dao.observarAba(listOf(Tipo.IMAGE, Tipo.VIDEO), pasta, desde, soFixados)
+            else -> repo.dao.observarAbaDoUsuario(aba)
+        }
+    }.collectAsState(initial = null)
     val pastas by repo.dao.observarPastas().collectAsState(initial = emptyList())
     val nome = remember(Personalizar.versao) { Personalizar.nomeExibido(ctx) }
 
     // Recados vindos da Activity (área de transferência, capturas importadas).
     val recado by act.recado
     LaunchedEffect(recado) { recado?.let { snack.showSnackbar(it); act.recado.value = null } }
+    // O aviso honesto sobre a área de transferência vira um recado único, sem ocupar a tela.
+    LaunchedEffect(Unit) {
+        if (!ajustes.avisoClipboardVisto && ajustes.lerAreaDeTransferencia) {
+            ajustes.avisoClipboardVisto = true
+            snack.showSnackbar("O copiado só é lido com o app aberto. Fora dele, use Compartilhar, a bolha ou o puxador.")
+        }
+    }
 
     Scaffold(
         containerColor = Color.Transparent,
-        snackbarHost = { SnackbarHost(snack) },
+        snackbarHost = { SnackbarHost(snack, Modifier.navigationBarsPadding()) },
         topBar = {
             TopAppBar(
-                title = { Text(nome) },
+                title = { Text(nome, style = MaterialTheme.typography.titleLarge) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                 actions = {
-                    IconButton(onClick = { act.abrir(Tela.Busca) }) { Icon(Icons.Filled.Search, "Buscar") }
-                    IconButton(onClick = { act.abrir(Tela.Pastas) }) { Icon(Icons.AutoMirrored.Filled.List, "Pastas e etiquetas") }
-                    IconButton(onClick = { act.abrir(Tela.Lixeira) }) { Icon(Icons.Filled.Delete, "Lixeira") }
-                    IconButton(onClick = { act.abrir(Tela.Ajustes) }) { Icon(Icons.Filled.Settings, "Ajustes") }
+                    IconButton(onClick = { act.abrir(Tela.Busca) }) { Icon(Icons.Outlined.Search, "Buscar") }
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "Mais opções") }
+                        DropdownMenu(menu, { menu = false }, shape = RoundedCornerShape(20.dp)) {
+                            if (aba != "midia") DropdownMenuItem({ Text("Nova nota") }, { menu = false; novaNota = true })
+                            DropdownMenuItem({ Text("Salvar o copiado") }, { menu = false; act.colarAgora() })
+                            DropdownMenuItem({ Text("Revisão do dia") }, { menu = false; act.abrir(Tela.Revisao) })
+                            if (aba == "texto" || aba == "midia") DropdownMenuItem({ Text("Filtrar…") }, { menu = false; filtros = true })
+                            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                            DropdownMenuItem({ Text("Pastas e etiquetas") }, { menu = false; act.abrir(Tela.Pastas) })
+                            DropdownMenuItem({ Text("Lixeira") }, { menu = false; act.abrir(Tela.Lixeira) })
+                            DropdownMenuItem({ Text("Ajustes") }, { menu = false; act.abrir(Tela.Ajustes) })
+                        }
+                    }
                 },
             )
         },
-        floatingActionButton = {
-            Column(horizontalAlignment = Alignment.End) {
-                // "Colar": salva o que está na área de transferência agora (ideia do antigo Guarda).
-                FloatingActionButton(onClick = { act.colarAgora() }, containerColor = MaterialTheme.colorScheme.surfaceVariant) { Text("Colar", fontSize = 12.sp) }
-                Spacer(Modifier.height(12.dp))
-                if (aba == 0) {
-                    FloatingActionButton(onClick = { novaNota = true }, containerColor = MaterialTheme.colorScheme.surfaceVariant) { Icon(Icons.Filled.Add, "Nova nota") }
-                    Spacer(Modifier.height(12.dp))
-                }
-                ExtendedFloatingActionButton(onClick = { act.abrir(Tela.Revisao) }) { Text("✂  Revisão do dia") }
-            }
-        },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
-            TabRow(selectedTabIndex = aba, containerColor = Color.Transparent) {
-                Tab(aba == 0, { aba = 0 }, text = { Text("Texto") })
-                Tab(aba == 1, { aba = 1 }, text = { Text("Mídia") })
+            AbasEmPilula(aba, abas) { aba = it }
+            // Filtros ativos aparecem só quando existem (um toque tira o filtro).
+            val ativos = buildList {
+                if (soHoje) add("Hoje" to { soHoje = false })
+                pastas.firstOrNull { it.id == pasta }?.let { p -> add(p.name to { pasta = null }) }
+                if (soFixados) add("Fixados" to { soFixados = false })
             }
-            // Filtros: Hoje/Tudo, pasta, só fixados.
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(start = 12.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Pilula(if (soHoje) "Hoje" else "Tudo", soHoje) { soHoje = !soHoje }
-                Box {
-                    var aberto by remember { mutableStateOf(false) }
-                    Pilula((pastas.firstOrNull { it.id == pasta }?.name ?: "Todas as pastas") + " ▾", pasta != null) { aberto = true }
-                    DropdownMenu(aberto, { aberto = false }) {
-                        DropdownMenuItem({ Text("Todas as pastas") }, { pasta = null; aberto = false })
-                        pastas.forEach { p -> DropdownMenuItem({ Text("${p.name}  (${p.total})") }, { pasta = p.id; aberto = false }) }
+            AnimatedVisibility(ativos.isNotEmpty() && (aba == "texto" || aba == "midia")) {
+                Row(Modifier.padding(start = 20.dp, top = 4.dp)) { ativos.forEach { (r, tirar) -> Pilula("$r  ✕", true) { tirar() } } }
+            }
+            Crossfade(aba, label = "aba") { a ->
+                val lista = itens
+                when {
+                    lista == null -> Box(Modifier.fillMaxSize())
+                    lista.isEmpty() -> Vazio(a)
+                    a == "midia" -> LazyVerticalGrid(
+                        GridCells.Adaptive(112.dp), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 48.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(lista, key = { it.id }) { QuadradoDeMidia(it, Modifier.animateItem()) { act.abrir(Tela.Midia(it.id)) } }
                     }
-                }
-                Pilula("📌 fixados", soFixados) { soFixados = !soFixados }
-            }
-            if (avisoClip) Card(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            ) {
-                Column(Modifier.padding(12.dp)) {
-                    Text("A área de transferência só é lida enquanto o app está aberto. Para o resto, use Compartilhar ou o puxador.", fontSize = 13.sp)
-                    TextButton(onClick = { ajustes.avisoClipboardVisto = true; avisoClip = false }, modifier = Modifier.align(Alignment.End)) { Text("Entendi") }
-                }
-            }
-            val lista = itens
-            when {
-                lista == null -> {}
-                lista.isEmpty() -> Vazio(aba)
-                aba == 0 -> LazyColumn(contentPadding = PaddingValues(12.dp, 8.dp, 12.dp, 160.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(lista, key = { it.id }) { LinhaDeTexto(it) { act.abrir(Tela.Texto(it.id)) } }
-                }
-                else -> LazyVerticalGrid(
-                    GridCells.Fixed(3), contentPadding = PaddingValues(8.dp, 8.dp, 8.dp, 160.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    items(lista, key = { it.id }) { QuadradoDeMidia(it) { act.abrir(Tela.Midia(it.id)) } }
+                    else -> LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 48.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(lista, key = { it.id }) { i ->
+                            if (i.ehMidia) LinhaDeMidia(i, Modifier.animateItem(), { acoesDe = i }) { act.abrir(Tela.Midia(i.id)) }
+                            else LinhaDeTexto(i, Modifier.animateItem(), { acoesDe = i }) { act.abrir(Tela.Texto(i.id)) }
+                        }
+                    }
                 }
             }
         }
@@ -178,70 +184,190 @@ fun TelaInicio(act: MainActivity) {
 
     if (novaNota) {
         var t by remember { mutableStateOf("") }
+        val destino = aba.takeIf { it != "texto" && it != "midia" }
         AlertDialog(
             onDismissRequest = { novaNota = false },
             title = { Text("Nova nota") },
-            text = { OutlinedTextField(t, { t = it }, minLines = 4, modifier = Modifier.fillMaxWidth()) },
-            confirmButton = { TextButton(enabled = t.isNotBlank(), onClick = { novaNota = false; escopo.launch { repo.novaNota(t) } }) { Text("Salvar") } },
+            text = { OutlinedTextField(t, { t = it }, minLines = 4, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) },
+            confirmButton = { TextButton(enabled = t.isNotBlank(), onClick = { novaNota = false; escopo.launch { repo.salvarTexto(t, app.toryu.plumanote.data.Origem.MANUAL, aba = destino) } }) { Text("Salvar") } },
             dismissButton = { TextButton(onClick = { novaNota = false }) { Text("Cancelar") } },
+        )
+    }
+
+    if (filtros) ModalBottomSheet({ filtros = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
+            Text("Filtrar", style = MaterialTheme.typography.titleMedium)
+            Titulo("Quando")
+            Row { Pilula("Tudo", !soHoje) { soHoje = false }; Pilula("Hoje", soHoje) { soHoje = true } }
+            Titulo("Pasta")
+            androidx.compose.foundation.layout.FlowRow {
+                Pilula("Todas", pasta == null) { pasta = null }
+                pastas.forEach { p -> Pilula("${p.name} · ${p.total}", pasta == p.id) { pasta = p.id } }
+            }
+            Titulo("Outros")
+            Pilula("Só fixados", soFixados) { soFixados = !soFixados }
+        }
+    }
+
+    acoesDe?.let { item -> FolhaDeAcoes(item, abas) { acoesDe = null } }
+}
+
+/** Abas em pílulas: Texto, Mídia e as abas criadas pelo usuário (criadas no painel da bolha ou aqui). */
+@Composable
+private fun AbasEmPilula(atual: String, abas: List<Aba>, aoEscolher: (String) -> Unit) {
+    var criando by remember { mutableStateOf(false) }
+    val escopo = rememberCoroutineScope()
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp)) {
+        Pilula("Texto", atual == "texto") { aoEscolher("texto") }
+        Pilula("Mídia", atual == "midia") { aoEscolher("midia") }
+        abas.forEach { a -> Pilula(a.name, atual == a.id) { aoEscolher(a.id) } }
+        Pilula("+", false) { criando = true }
+    }
+    if (criando) {
+        var nome by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { criando = false },
+            title = { Text("Nova aba") },
+            text = { OutlinedTextField(nome, { nome = it }, singleLine = true, placeholder = { Text("ex.: Japonês") }, shape = RoundedCornerShape(16.dp)) },
+            confirmButton = { TextButton(enabled = nome.isNotBlank(), onClick = { criando = false; escopo.launch { repo.criarAba(nome)?.let { aoEscolher(it.id) } } }) { Text("Criar") } },
+            dismissButton = { TextButton(onClick = { criando = false }) { Text("Cancelar") } },
         )
     }
 }
 
+/** Ações de um item, numa folha arredondada que sobe de baixo (toque longo na lista). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Vazio(aba: Int) {
-    Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(if (aba == 0) "Nada em Texto ainda." else "Nada em Mídia ainda.", fontSize = 16.sp)
-        Spacer(Modifier.height(8.dp))
-        Dica("Em qualquer app: segure, Compartilhar, PlumaNote. Ou toque no puxador laranja na borda da tela.")
+fun FolhaDeAcoes(item: Item, abas: List<Aba>, aoFechar: () -> Unit) {
+    val ctx = LocalContext.current
+    val escopo = rememberCoroutineScope()
+    var mover by remember { mutableStateOf(false) }
+    ModalBottomSheet(aoFechar) {
+        Column(Modifier.padding(horizontal = 12.dp).padding(bottom = 28.dp)) {
+            Text(
+                item.title ?: RegrasDeTexto.resumo(item.body.ifBlank { if (item.ehMidia) "Mídia" else "" }, 60),
+                style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(12.dp),
+            )
+            if (!mover) {
+                Acao(if (item.pinned) "Desafixar" else "Fixar no topo") { escopo.launch { repo.fixar(item.id, !item.pinned) }; aoFechar() }
+                Acao("Copiar") {
+                    if (item.ehMidia) repo.arquivo(item.filePath)?.let { copiarMidia(ctx, it) } else copiar(ctx, item.body)
+                    toast(ctx, "Copiado"); aoFechar()
+                }
+                Acao("Compartilhar") {
+                    if (item.ehMidia) repo.arquivo(item.filePath)?.let { compartilharArquivo(ctx, it, item.mime ?: "image/*") } else compartilharTexto(ctx, item.body)
+                    aoFechar()
+                }
+                Acao("Mover para aba…") { mover = true }
+                Acao("Mandar para a lixeira") { escopo.launch { repo.paraLixeira(listOf(item.id)) }; toast(ctx, "Foi para a lixeira (30 dias para desfazer)"); aoFechar() }
+            } else {
+                Acao((if (item.tabId == null) "✓ " else "") + if (item.ehMidia) "Mídia" else "Texto") { escopo.launch { repo.moverParaAba(item.id, null) }; aoFechar() }
+                abas.forEach { a -> Acao((if (item.tabId == a.id) "✓ " else "") + a.name) { escopo.launch { repo.moverParaAba(item.id, a.id) }; aoFechar() } }
+                if (abas.isEmpty()) Dica("Crie abas no + ao lado de Mídia, ou no painel da bolha.")
+            }
+        }
     }
 }
 
-/** Uma linha da aba Texto: ponto de cor, fixado, resumo e hora. */
 @Composable
-fun LinhaDeTexto(item: Item, aoTocar: () -> Unit) {
-    Card(
-        Modifier.fillMaxWidth().clickable { aoTocar() },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)),
-        shape = RoundedCornerShape(10.dp),
+private fun Acao(rotulo: String, aoTocar: () -> Unit) {
+    Text(
+        rotulo, style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = aoTocar).padding(horizontal = 16.dp, vertical = 14.dp),
+    )
+}
+
+@Composable
+private fun Vazio(aba: String) {
+    Column(Modifier.fillMaxSize().padding(40.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(
+            androidx.compose.ui.res.painterResource(R.drawable.ic_pena), null,
+            Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
+            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+        Spacer(Modifier.height(20.dp))
+        Text(
+            when (aba) { "texto" -> "Nada em Texto ainda"; "midia" -> "Nada em Mídia ainda"; else -> "Aba vazia" },
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (aba == "texto" || aba == "midia") "Compartilhe algo de qualquer app, selecione um texto e toque em “Salvar na Pluma”, ou use a bolha."
+            else "Segure um item e escolha “Mover para aba…”.",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+    }
+}
+
+/** Um cartão de texto: resumo, hora discreta e, só se houver, a cor e o fixado. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun LinhaDeTexto(item: Item, modifier: Modifier = Modifier, aoSegurar: (() -> Unit)? = null, aoTocar: () -> Unit) {
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(corDoCartao())
+            .combinedClickable(onLongClick = aoSegurar, onClick = aoTocar).padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.Top,
     ) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
-            Column(Modifier.padding(top = 6.dp)) { PontoDeCor(item.color) }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                val titulo = item.title ?: RegrasDeTexto.resumo(item.body, 60)
-                Text((if (item.pinned) "📌 " else "") + titulo, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 15.sp)
-                if (item.body.length > titulo.length || item.title != null)
-                    Text(item.body, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.width(8.dp))
-            Text(quando(item.createdAt), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f)) {
+            val titulo = item.title ?: RegrasDeTexto.resumo(item.body, 60)
+            Text(titulo, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+            if (item.body.length > titulo.length || item.title != null)
+                Text(item.body, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        Spacer(Modifier.width(12.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            Text(quando(item.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (item.pinned) Icon(Icons.Outlined.Star, "Fixado", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                if (temCor(item.color)) { Spacer(Modifier.width(6.dp)); PontoDeCor(item.color) }
+            }
+        }
+    }
+}
+
+/** Mídia dentro de uma aba do usuário: miniatura + legenda, no mesmo cartão dos textos. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun LinhaDeMidia(item: Item, modifier: Modifier = Modifier, aoSegurar: (() -> Unit)? = null, aoTocar: () -> Unit) {
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(corDoCartao())
+            .combinedClickable(onLongClick = aoSegurar, onClick = aoTocar).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Miniatura(item, Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)), 168)
+        Spacer(Modifier.width(14.dp))
+        Text(
+            item.body.ifBlank { if (item.type == Tipo.VIDEO) "Vídeo · ${duracao(item.durationMs)}" else "Imagem" },
+            Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(quando(item.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
     }
 }
 
 /** Um quadrado da grade de Mídia. Segurar mostra as notas escondidas; tocar abre a ficha. */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun QuadradoDeMidia(item: Item, aoTocar: () -> Unit) {
+fun QuadradoDeMidia(item: Item, modifier: Modifier = Modifier, aoTocar: () -> Unit) {
     var vendoNotas by remember { mutableStateOf(false) }
-    val anotacao by remember(item.id) { repo.dao.observarAnotacao(item.id) }.collectAsState(initial = null)
     Box(
-        Modifier.aspectRatio(1f).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+        modifier.aspectRatio(1f).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .segurarParaVer({ vendoNotas = it && item.hasHiddenNote }, aoTocar),
     ) {
-        AsyncImage(repo.arquivo(item.thumbPath ?: item.filePath), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        Miniatura(item, Modifier.fillMaxSize())
         if (item.type == Tipo.VIDEO) Row(
-            Modifier.align(Alignment.BottomEnd).padding(4.dp).clip(RoundedCornerShape(4.dp)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 4.dp),
+            Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = 6.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Filled.PlayArrow, "Vídeo", Modifier.size(14.dp), tint = Color.White)
-            Text(duracao(item.durationMs), fontSize = 11.sp, color = Color.White)
+            Icon(Icons.Outlined.PlayArrow, "Vídeo", Modifier.size(12.dp), tint = Color.White)
+            Text(duracao(item.durationMs), style = MaterialTheme.typography.labelSmall, color = Color.White)
         }
-        if (item.pinned) Text("📌", Modifier.align(Alignment.TopStart).padding(3.dp), fontSize = 12.sp)
-        // Ponto laranja discreto: tem nota escondida (a nota em si só aparece segurando).
-        if (item.hasHiddenNote) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(8.dp).clip(CircleShape).background(Cores.laranja))
-        // Na grade o quadrado corta a imagem, então só o texto da nota aparece (o desenho fica na ficha).
-        if (vendoNotas) NotasPorCima(anotacao?.body?.ifBlank { null } ?: if (anotacao?.strokesPath != null) "✎ desenho: abra para ver" else "", emptyList(), compacto = true)
+        if (item.pinned) Icon(Icons.Outlined.Star, "Fixado", Modifier.align(Alignment.TopStart).padding(6.dp).size(16.dp), tint = Color.White)
+        // Pontinho discreto: tem nota escondida (a nota em si só aparece segurando).
+        if (item.hasHiddenNote) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(8.dp).clip(CircleShape).background(Cores.laranja))
+        if (vendoNotas) {
+            // Só carrega a nota quando o dedo segura (a grade não abre um fluxo por quadrado).
+            val anotacao by remember(item.id) { repo.dao.observarAnotacao(item.id) }.collectAsState(initial = null)
+            NotasPorCima(anotacao?.body?.ifBlank { null } ?: if (anotacao?.strokesPath != null) "✎ desenho: abra para ver" else "", emptyList(), compacto = true)
+        }
     }
 }
