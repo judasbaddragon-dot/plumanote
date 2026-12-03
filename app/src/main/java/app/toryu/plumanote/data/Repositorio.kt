@@ -119,6 +119,34 @@ class Repositorio(private val ctx: Context, private val criarDb: () -> PlumaDb) 
         }
     }
 
+    /**
+     * 1.3: guarda um arquivo baixado pelo baixador (vídeo, áudio ou foto) em Mídia.
+     * O arquivo é MOVIDO para a pasta de mídias. [corpo] leva o título e o link de origem.
+     * [capa] (opcional) vira a miniatura quando o arquivo não tem quadro de vídeo (só áudio).
+     */
+    suspend fun salvarArquivoBaixado(arquivo: File, mime: String, corpo: String, capa: File?): Salvo = withContext(Dispatchers.IO) {
+        try {
+            val tipo = if (mime.startsWith("image/")) Tipo.IMAGE else Tipo.VIDEO
+            val hash = RegrasDeTexto.sha256Hex(arquivo)
+            dao.ativoComHash(tipo, hash)?.let { arquivo.delete(); return@withContext Salvo.JaExistia(it) }
+            val id = novoId()
+            val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
+                ?: when (mime) { "audio/mp4" -> "m4a"; "audio/webm", "video/webm" -> "webm"; else -> arquivo.extension.ifBlank { "mp4" } }
+            val rel = "media/${id}_${hash.take(12)}.$ext"
+            pastaMidia
+            val final = File(ctx.filesDir, rel)
+            if (!arquivo.renameTo(final)) { arquivo.copyTo(final, overwrite = true); arquivo.delete() }
+            val s = criarItemDeMidia(id, tipo, rel, mime, final.length(), hash, Origem.DOWNLOAD, null, corpo)
+            if (s is Salvo.Novo && capa != null && capa.exists() && (s.item.thumbPath == null || mime.startsWith("audio/"))) {
+                criarMiniatura(id, capa)?.let { thumb -> dao.atualizar(s.item.copy(thumbPath = thumb)); return@withContext Salvo.Novo(dao.item(id) ?: s.item) }
+            }
+            s
+        } catch (e: Exception) {
+            android.util.Log.w("PlumaNote", "não consegui guardar o download", e)
+            Salvo.Erro(e.message ?: "erro")
+        }
+    }
+
     /** Salva um recorte do puxador (bitmap já em memória) como PNG. */
     suspend fun salvarRecorte(bmp: Bitmap, legenda: String?, corpo: String = ""): Salvo = withContext(Dispatchers.IO) {
         try {

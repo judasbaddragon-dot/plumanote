@@ -23,6 +23,8 @@ import android.widget.TextView
 import android.widget.Toast
 import app.toryu.plumanote.PlumaApp
 import app.toryu.plumanote.R
+import app.toryu.plumanote.baixar.Baixador
+import app.toryu.plumanote.share.SalvarSelecaoActivity
 import app.toryu.plumanote.data.Origem
 import app.toryu.plumanote.data.Salvo
 import app.toryu.plumanote.logic.RegrasDoBalao
@@ -168,6 +170,17 @@ class BalaoDeSelecao(private val servico: AccessibilityService, private val wm: 
         v.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
         esconder()
         val app = servico.application as PlumaApp
+        // 1.3: link de mídia vai pela tela invisível do "Pluma" (o download precisa começar com o app na frente).
+        if (Baixador.ehLinkDeMidia(app, texto) != null) {
+            runCatching {
+                servico.startActivity(
+                    android.content.Intent(app, SalvarSelecaoActivity::class.java)
+                        .putExtra(android.content.Intent.EXTRA_PROCESS_TEXT, texto)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION),
+                )
+            }
+            return
+        }
         app.escopo.launch {
             val msg = when (app.repo.salvarTexto(texto, Origem.SELECTION)) {
                 is Salvo.Novo -> "Salvo na Pluma ✓"

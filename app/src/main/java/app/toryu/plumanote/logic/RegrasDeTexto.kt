@@ -34,6 +34,16 @@ object RegrasDeTexto {
     fun sha256Hex(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
+    /** SHA-256 de um arquivo, lido aos pedaços (vídeos grandes não cabem na memória). */
+    fun sha256Hex(arquivo: java.io.File): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        arquivo.inputStream().use { inp ->
+            val buf = ByteArray(256 * 1024)
+            while (true) { val n = inp.read(buf); if (n < 0) break; md.update(buf, 0, n) }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
     /** O mesmo texto (mesmo hash) já foi salvo há menos de 2 minutos? */
     fun ehDuplicado(agora: Long, criadoEmDoAnterior: Long?): Boolean =
         criadoEmDoAnterior != null && agora - criadoEmDoAnterior in 0..JANELA_DUPLICADO_MS

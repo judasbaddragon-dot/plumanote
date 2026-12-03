@@ -4,3 +4,7 @@
 
 # Mantém nomes de arquivo e linha nos relatórios de erro (ajuda a estudar um crash).
 -keepattributes SourceFile,LineNumberTable
+
+# 1.3: o Python (Chaquopy) chama estes métodos pelo nome durante o download.
+-keep interface app.toryu.plumanote.baixar.MotorYtDlp$Ouvinte { *; }
+-keepclassmembers class * implements app.toryu.plumanote.baixar.MotorYtDlp$Ouvinte { *; }

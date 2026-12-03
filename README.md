@@ -2,12 +2,42 @@
 
 App Android pessoal, **local e offline**, que substitui o clipboard fixado do teclado.
 Tudo o que você captura cai sozinho na aba certa (**Texto** ou **Mídia**), e no fim do dia a
-**Revisão do dia** ajuda a apagar o que não presta. Sem conta, sem nuvem, sem rastreamento:
-o app **não tem permissão de internet**.
+**Revisão do dia** ajuda a apagar o que não presta. Sem conta, sem nuvem, sem rastreamento.
+Desde a 1.3 o app usa internet **só** para o baixador de vídeos (o link que você compartilhou e a
+atualização do yt-dlp no PyPI); nada seu é enviado para servidor nenhum.
 
 Feito para o Samsung Galaxy A54 (One UI), instalado por sideload. Funciona em qualquer Android 11+.
 
 ## O que ele faz
+
+**Novo na 1.3: baixador de vídeos**
+- Compartilhe (ou salve pelo item **Pluma** / pelo chip do balão) um link do **YouTube, Kick,
+  Instagram, X ou Facebook** e a Pluma **baixa o vídeo para Mídia** em vez de guardar só o link.
+  O título e o link ficam no texto do item. O progresso aparece numa notificação discreta
+  (com *Cancelar*). Se não der para baixar, o link é salvo em **Texto** e a notificação diz o motivo.
+- *Ajustes → Downloads*: liga/desliga o baixador, **qualidade** (padrão *Melhor até 1080p*; 720p;
+  480p) e **Só áudio** (M4A ou WebM, com a capa do vídeo).
+- **Atualizar o yt-dlp**: os sites mudam muito; o botão baixa a versão nova do yt-dlp do PyPI
+  (conferida pelo SHA-256 publicado lá).
+- **Importar cookies.txt** (formato Netscape) ou **Entrar numa conta** (Instagram, Facebook, X, na
+  página oficial do site dentro da Pluma) para Stories, Reels e vídeos que exigem login. Os cookies
+  ficam só no aparelho, **criptografados** (AES-256-GCM, chave no Android Keystore), fora do backup.
+  *Apagar cookies e sair das contas* limpa tudo. YouTube: use cookies.txt (o Google bloqueia login
+  dentro de apps).
+- Motor: [yt-dlp](https://github.com/yt-dlp/yt-dlp) rodando num Python embutido
+  ([Chaquopy](https://github.com/chaquo/chaquopy), MIT). O yt-dlp **não vem no APK**: é baixado
+  na primeira vez que você usar (≈3 MB) e fica no armazenamento privado. Sem ffmpeg: vídeo e áudio
+  são juntados pelo próprio Android (MediaMuxer). Licenças em *Ajustes → Avançado → Licenças de
+  terceiros* e no [NOTICE.md](NOTICE.md).
+
+**Limites do baixador**
+- Instagram e Facebook quase sempre pedem login: sem cookies, o download falha e o link vai para Texto.
+- O YouTube às vezes pede "confirme que não é um robô" (mais comum em algumas redes); cookies resolvem.
+  A Pluma não tem motor de JavaScript, então alguns formatos do YouTube podem faltar e, se o YouTube
+  apertar as regras, pode ser preciso atualizar o yt-dlp.
+- Posts só com foto (X/Instagram): a Pluma salva a imagem de prévia da página (a primeira foto).
+- Sem conversão para MP3: o áudio sai como M4A (ou WebM/Opus), que o Android toca normalmente.
+- Link de playlist: só o primeiro vídeo é baixado.
 
 **Novo na 1.2**
 - **Balão ao selecionar texto**: selecione um texto em qualquer app e um chip pequeno **Salvar** com a
@@ -63,11 +93,15 @@ Feito para o Samsung Galaxy A54 (One UI), instalado por sideload. Funciona em qu
 
 ## Como compilar
 
-Requisitos: JDK 17 ou mais novo, Android SDK (platform 35, build-tools 35).
+Requisitos: JDK 17 ou mais novo, Android SDK (platform 35, build-tools 35). O plugin do Chaquopy
+baixa o Python do Android sozinho no primeiro build.
+
+Desde a 1.3 há um APK **por arquitetura** (sabores `arm64` e `x86_64`), para o app ficar leve:
+o Galaxy A54 usa o **arm64** (`arm64-v8a`); o `x86_64` é para o emulador.
 
 ```sh
-./gradlew testDebugUnitTest lintDebug   # testes e lint
-./gradlew assembleDebug                 # APK em app/build/outputs/apk/debug/app-debug.apk
+./gradlew testArm64DebugUnitTest lintArm64Debug   # testes e lint
+./gradlew assembleArm64Debug                      # APK em app/build/outputs/apk/arm64/debug/
 ```
 
 **APK de release assinado**: crie um `keystore.properties` na raiz (ele está no `.gitignore` e
@@ -80,14 +114,15 @@ keyAlias=...
 keyPassword=...
 ```
 
-e rode `./gradlew assembleRelease` (APK em `app/build/outputs/apk/release/app-release.apk`).
+e rode `./gradlew assembleArm64Release` (APK em `app/build/outputs/apk/arm64/release/app-arm64-release.apk`).
 Sem esse arquivo, o release sai sem assinatura.
 
 O CI do GitHub (`.github/workflows/ci.yml`) roda testes, lint e gera o APK de debug a cada push.
 
 ## Como instalar no celular (sideload)
 
-1. Baixe o `PlumaNote-1.2.0.apk` (Releases do GitHub ou a pasta do Drive) no celular.
+1. Baixe o `PlumaNote-1.3.0-arm64.apk` (Releases do GitHub ou a pasta do Drive) no celular.
+   Ele instala **por cima** da versão anterior, sem perder nada.
 2. Toque no arquivo. Se o Android pedir, permita **instalar apps desconhecidos** para o app
    que abriu o arquivo (Meus Arquivos, Chrome, Drive…).
 3. Abra o PlumaNote e siga as boas-vindas.
@@ -107,6 +142,11 @@ exige); dá para desligar a bolha pela própria notificação.
 
 Se o puxador sumir depois de um tempo, deixe o PlumaNote **sem restrições** em *Bateria*.
 
+**Para o baixador**: nada a configurar. No primeiro link, a notificação mostra "Preparando o
+baixador (só na primeira vez)…" enquanto o yt-dlp é baixado. Para Instagram/Facebook, faça antes
+*Ajustes → Downloads → Entrar numa conta* (ou importe um cookies.txt). Se a notificação de progresso
+não aparecer, permita as notificações da Pluma.
+
 **Dica Samsung**: no painel Compartilhar, mantenha pressionado o ícone do PlumaNote e escolha
 **Fixar** para ele ficar sempre no topo.
 
@@ -117,6 +157,7 @@ app/src/main/java/app/toryu/plumanote/
 ├── PlumaApp.kt            # início do processo: banco, repositório, ajustes
 ├── logic/                 # regras puras (testadas no computador): roteamento, texto, revisão
 ├── data/                  # Room (Entidades, ItemDao, PlumaDb), Repositorio, cópia de segurança
+├── baixar/                # baixador (1.3): serviço, motor yt-dlp, juntador, cofre de cookies, login
 ├── share/                 # Compartilhar silencioso e "Salvar na Pluma" (texto selecionado)
 ├── bolha/                 # bolha flutuante e o painel tipo clipboard (1.1)
 ├── clipboard/             # ler e escrever a área de transferência
@@ -129,11 +170,12 @@ app/src/main/java/app/toryu/plumanote/
 ```
 
 Testes de unidade em `app/src/test/` e um teste instrumentado em `app/src/androidTest/`.
-O esquema do banco fica em `app/schemas/`.
+O esquema do banco fica em `app/schemas/`. O lado Python do baixador está em `app/src/main/python/`.
 
 ## Privacidade
 
-- Nenhuma permissão de internet (as do ML Kit são removidas no manifesto).
+- Internet (1.3) só para o baixador: o link que você mandou baixar e o PyPI (atualizar o yt-dlp).
+  Sem análise, sem anúncios, sem conta da Pluma. Cookies e logins ficam criptografados no aparelho.
 - Tudo fica no armazenamento privado do app; nada vai para a galeria pública nem para o backup do Google.
 - O serviço de acessibilidade só age no toque do puxador ou de um item da bolha: não lê o que você
   digita e não roda sozinho. Na bolha, ele só encontra o campo focado e cola o item escolhido.
@@ -143,4 +185,6 @@ O esquema do banco fica em `app/schemas/`.
 
 ## Licença
 
-[MIT](LICENSE).
+[MIT](LICENSE). Componentes de terceiros e suas licenças: [NOTICE.md](NOTICE.md). A Pluma
+continua MIT porque não embute código GPL: o yt-dlp (Unlicense, só o pacote *wheel* do PyPI) é
+baixado em tempo de uso, o Python vem do Chaquopy (MIT) e não há ffmpeg.

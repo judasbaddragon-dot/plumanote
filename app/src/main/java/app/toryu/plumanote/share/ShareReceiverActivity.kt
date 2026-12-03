@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.core.content.IntentCompat
 import app.toryu.plumanote.PlumaApp
+import app.toryu.plumanote.baixar.Baixador
 import app.toryu.plumanote.data.Origem
 import app.toryu.plumanote.data.Salvo
 import app.toryu.plumanote.logic.Anexo
@@ -46,6 +47,9 @@ class ShareReceiverActivity : Activity() {
         val todos = uris.ifEmpty { intent.clipData?.let { c -> (0 until c.itemCount).mapNotNull { c.getItemAt(it).uri } } ?: emptyList() }
         val anexos = todos.mapIndexed { i, u -> Anexo(i, contentResolver.getType(u) ?: intent.type) }
         val plano = planejar(texto, anexos)
+
+        // 1.3: só um link de vídeo/foto (YouTube, Kick, Instagram, X, Facebook)? Baixa para Mídia.
+        if (anexos.isEmpty() && app.ajustes.baixarLinks && Baixador.tentar(this, texto)) { finish(); return }
 
         app.escopo.launch {
             // Se a cópia demorar (vídeo), avisa que está salvando.

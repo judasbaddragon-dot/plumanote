@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import app.toryu.plumanote.PlumaApp
+import app.toryu.plumanote.baixar.Baixador
 import app.toryu.plumanote.data.Origem
 import app.toryu.plumanote.data.Salvo
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +24,10 @@ class SalvarSelecaoActivity : Activity() {
         super.onCreate(savedInstanceState)
         val texto = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()?.trim()
         val app = application as PlumaApp
+        // 1.3: link de vídeo/foto vira download (começa enquanto esta tela ainda está na frente).
+        if (Baixador.tentar(this, texto)) {
+            setResult(RESULT_CANCELED); finish(); overridePendingTransition(0, 0); return
+        }
         // Fecha já: o salvamento continua no escopo do app, mesmo com esta tela fechada.
         setResult(RESULT_CANCELED)
         finish()

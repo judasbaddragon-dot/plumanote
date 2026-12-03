@@ -92,6 +92,23 @@ class Ajustes(ctx: Context) {
         get() = prefs.getBoolean(BALAO_SELECAO, true)
         set(v) = prefs.edit().putBoolean(BALAO_SELECAO, v).apply()
 
+    // ---------------- 1.3
+
+    /** Baixar a mídia de links do YouTube, Kick, Instagram, X e Facebook (em vez de salvar só o link). */
+    var baixarLinks: Boolean
+        get() = prefs.getBoolean("baixarLinks", true)
+        set(v) = prefs.edit().putBoolean("baixarLinks", v).apply()
+
+    /** Altura máxima do vídeo baixado (padrão: 1080p). */
+    var qualidadeDownload: Int
+        get() = prefs.getInt("qualidadeDownload", 1080)
+        set(v) = prefs.edit().putInt("qualidadeDownload", v).apply()
+
+    /** Baixar só o áudio. */
+    var soAudio: Boolean
+        get() = prefs.getBoolean("soAudio", false)
+        set(v) = prefs.edit().putBoolean("soAudio", v).apply()
+
     companion object {
         const val BALAO_SELECAO = "balaoSelecao"
         const val BOLHA_ATIVA = "bolhaAtiva"

@@ -109,7 +109,7 @@ fun TelaMidia(act: MainActivity, id: String) {
             Box(Modifier.fillMaxWidth().heightIn(max = 560.dp), contentAlignment = Alignment.Center) {
                 // O Box tem a mesma proporção da mídia: assim os traços (0..1) caem no lugar certo.
                 Box(Modifier.aspectRatio(proporcao.coerceIn(0.2f, 5f), matchHeightConstraintsFirst = proporcao < 1f).clip(RoundedCornerShape(24.dp))) {
-                    if (player != null) SuperficieDoVideo(player) { vendoNotas = it && atual.hasHiddenNote }
+                    if (player != null) SuperficieDoVideo(player, if (atual.mime?.startsWith("audio/") == true) repo.arquivo(atual.thumbPath) else null) { vendoNotas = it && atual.hasHiddenNote }
                     else ImagemComZoom(atual, { vendoNotas = it && atual.hasHiddenNote })
                     if (vendoNotas) NotasPorCima(anotacao?.body ?: "", tracos)
                 }
@@ -170,11 +170,13 @@ private fun lembrarPlayer(item: Item): ExoPlayer {
 /** A imagem do vídeo. Tocar = play/pausa; segurar = pausa e mostra as notas. */
 @OptInMedia3(UnstableApi::class)
 @Composable
-private fun SuperficieDoVideo(player: ExoPlayer, aoSegurar: (Boolean) -> Unit) {
+private fun SuperficieDoVideo(player: ExoPlayer, capa: java.io.File? = null, aoSegurar: (Boolean) -> Unit) {
     var tocando by remember { mutableStateOf(false) }
     LaunchedEffect(player) { while (true) { tocando = player.isPlaying; delay(250) } }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView({ PlayerView(it).apply { useController = false; this.player = player } }, Modifier.fillMaxSize())
+        // 1.3: só áudio (baixado) não tem imagem; mostra a capa do vídeo de origem.
+        if (capa != null) AsyncImage(capa, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
         Box(
             Modifier.fillMaxSize().segurarParaVer(
                 { s -> if (s) player.pause(); aoSegurar(s) },

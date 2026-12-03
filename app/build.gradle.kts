@@ -5,6 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
+    id("com.chaquo.python")
 }
 
 // A chave de assinatura NÃO fica no repositório. Se existir um keystore.properties
@@ -25,11 +26,17 @@ android {
         // Android 11: é a partir dele que o serviço de acessibilidade pode tirar print (takeScreenshot).
         minSdk = 30
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // O A54 é arm64. O x86_64 fica para rodar no emulador do computador.
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+    }
+
+    // 1.3: um APK por arquitetura, para o app ficar leve (o Python e o OCR têm partes nativas).
+    // "arm64" é o do Galaxy A54; "x86_64" serve só para o emulador do computador.
+    flavorDimensions += "abi"
+    productFlavors {
+        create("arm64") { dimension = "abi"; ndk { abiFilters += "arm64-v8a" } }
+        create("x86_64") { dimension = "abi"; ndk { abiFilters += "x86_64" } }
     }
 
     signingConfigs {
@@ -66,7 +73,21 @@ android {
         // O app é só em pt-BR (textos direto no código, mais fácil de estudar).
         disable += listOf("SetTextI18n", "GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
     }
-    packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    packaging {
+        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        // 1.3: bibliotecas nativas comprimidas dentro do APK (arquivo menor para baixar e instalar por fora da loja).
+        jniLibs.useLegacyPackaging = true
+    }
+}
+
+// 1.3: Python embutido (Chaquopy). Sem pacotes pip: o yt-dlp é baixado pelo próprio app
+// na primeira vez (e atualizado pelo botão nos Ajustes), direto do PyPI, com conferência de SHA-256.
+chaquopy {
+    defaultConfig {
+        version = "3.13"
+        // .pyc pré-compilados abrem mais rápido; o código-fonte do nosso módulo também vai junto.
+        pyc { src = false }
+    }
 }
 
 // O esquema do banco é exportado em app/schemas/ (bom para estudar e para migrações futuras).

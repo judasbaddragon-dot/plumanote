@@ -69,6 +69,13 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.toryu.plumanote.BuildConfig
 import app.toryu.plumanote.PlumaApp
+import app.toryu.plumanote.baixar.CofreDeCookies
+import app.toryu.plumanote.baixar.LoginActivity
+import app.toryu.plumanote.baixar.MotorYtDlp
+import app.toryu.plumanote.logic.RegrasDoBaixador
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.LaunchedEffect
 import app.toryu.plumanote.a11y.PuxadorService
 import app.toryu.plumanote.custom.Personalizar
 import app.toryu.plumanote.data.CopiaDeSeguranca
@@ -114,6 +121,31 @@ fun TelaAjustes(act: MainActivity) {
         acess = acessibilidadeLigada(ctx); sobrepor = Settings.canDrawOverlays(ctx)
         if (bolha && sobrepor) BolhaService.garantir(ctx)
         onPauseOrDispose { }
+    }
+    // 1.3: baixador
+    var baixar by remember { mutableStateOf(a.baixarLinks) }
+    var qualidade by remember { mutableStateOf(a.qualidadeDownload) }
+    var soAudio by remember { mutableStateOf(a.soAudio) }
+    var versaoYt by remember { mutableStateOf(MotorYtDlp.versao(ctx)) }
+    var atualizando by remember { mutableStateOf(false) }
+    val cofre = remember { CofreDeCookies(ctx) }
+    var cookies by remember { mutableStateOf<RegrasDoBaixador.InfoCookies?>(null) }
+    var escolherSite by remember { mutableStateOf(false) }
+    var apagarCookies by remember { mutableStateOf(false) }
+    var licencas by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { cookies = withContext(Dispatchers.IO) { cofre.info() } }
+    LifecycleResumeEffect(Unit) {
+        escopo.launch { cookies = withContext(Dispatchers.IO) { cofre.info() } }
+        onPauseOrDispose { }
+    }
+    val importarCookies = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) escopo.launch {
+            val info = withContext(Dispatchers.IO) {
+                runCatching { ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull()?.let { cofre.importar(it) }
+            }
+            if (info == null) toast(ctx, "Esse arquivo não parece um cookies.txt (formato Netscape).")
+            else { cookies = withContext(Dispatchers.IO) { cofre.info() }; toast(ctx, "${info.cookies} cookies de ${info.dominios.joinToString()} guardados, criptografados.") }
+        }
     }
     var puxAtivo by remember { mutableStateOf(a.puxadorAtivo) }
     var balao by remember { mutableStateOf(a.balaoSelecao) }
@@ -172,6 +204,45 @@ fun TelaAjustes(act: MainActivity) {
                 if (!acess) Passo("Instalado por fora da loja? Antes libere em Informações do app › ⋮ › Permitir configurações restritas.", "Abrir") { abrirInfoDoApp(ctx) }
             }
 
+            Grupo("Downloads") {
+                LinhaComChave("Baixar vídeos de links", "YouTube, Kick, Instagram, X e Facebook vão direto para Mídia, em vez de salvar só o link", baixar) {
+                    baixar = it; a.baixarLinks = it
+                }
+                AnimatedVisibility(baixar) {
+                    Column {
+                        Text("Qualidade", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp))
+                        FlowRow {
+                            RegrasDoBaixador.QUALIDADES.forEach { h ->
+                                Pilula(if (h == 1080) "Melhor até 1080p" else "${h}p", qualidade == h) { qualidade = h; a.qualidadeDownload = h }
+                            }
+                        }
+                        LinhaComChave("Só áudio", "Guarda só o som (M4A ou WebM), com a capa do vídeo", soAudio) { soAudio = it; a.soAudio = it }
+                        LinhaDeAcao(
+                            if (atualizando) "Atualizando o yt-dlp…" else "Atualizar o yt-dlp",
+                            versaoYt?.let { "Versão instalada: $it. Os sites mudam muito; atualize se um link parar de baixar." }
+                                ?: "Ainda não baixado: vem sozinho no primeiro download (cerca de 3 MB).",
+                        ) {
+                            if (!atualizando) {
+                                atualizando = true
+                                escopo.launch {
+                                    val r = withContext(Dispatchers.IO) { runCatching { MotorYtDlp.atualizar(ctx) } }
+                                    atualizando = false
+                                    r.onSuccess { versaoYt = it.versao; toast(ctx, if (it.mudou) "yt-dlp atualizado: ${it.versao}" else "Já está na versão mais nova (${it.versao}).") }
+                                        .onFailure { toast(ctx, "Não consegui atualizar agora. Confira a internet.") }
+                                }
+                            }
+                        }
+                        LinhaDeAcao(
+                            "Importar cookies.txt",
+                            cookies?.let { "Guardados (criptografados, só neste aparelho): ${it.dominios.joinToString()}" }
+                                ?: "Para Stories, Reels e vídeos que exigem conta. Arquivo no formato Netscape.",
+                        ) { importarCookies.launch(arrayOf("text/plain", "text/*", "application/octet-stream", "*/*")) }
+                        LinhaDeAcao("Entrar numa conta", "Instagram, Facebook ou X, na página oficial do site. A senha não passa pela Pluma.") { escolherSite = true }
+                        if (cookies != null) LinhaDeAcao("Apagar cookies e sair das contas", null) { apagarCookies = true }
+                    }
+                }
+            }
+
             Grupo("Aparência") {
                 if (Build.VERSION.SDK_INT >= 31) LinhaComChave("Cores do sistema", "Material You, a partir do papel de parede", dinamica) {
                     dinamica = it; a.corDinamica = it; act.recreate()
@@ -228,6 +299,7 @@ fun TelaAjustes(act: MainActivity) {
                         Spacer(Modifier.height(8.dp))
                         LinhaDeAcao("Esvaziar lixeira", null) { esvaziar = true }
                         LinhaDeAcao("Ver as boas-vindas de novo", null) { a.onboardingVisto = false; act.abrir(Tela.BoasVindas) }
+                        LinhaDeAcao("Licenças de terceiros", "yt-dlp, Python, Chaquopy e outras peças usadas pela Pluma") { licencas = true }
                     }
                 }
             }
@@ -257,6 +329,35 @@ fun TelaAjustes(act: MainActivity) {
             dismissButton = { TextButton(onClick = { restaurarUri = null }) { Text("Cancelar") } },
         )
     }
+    if (escolherSite) AlertDialog(
+        onDismissRequest = { escolherSite = false },
+        title = { Text("Entrar em qual conta?") },
+        text = {
+            Column {
+                LoginActivity.Site.entries.forEach { site ->
+                    LinhaDeAcao(site.rotulo, null) { escolherSite = false; LoginActivity.abrir(ctx, site) }
+                }
+                Dica("YouTube: o Google bloqueia login dentro de apps. Use “Importar cookies.txt” exportado do navegador do computador.")
+            }
+        },
+        confirmButton = { TextButton(onClick = { escolherSite = false }) { Text("Fechar") } },
+    )
+    if (apagarCookies) AlertDialog(
+        onDismissRequest = { apagarCookies = false },
+        title = { Text("Apagar os cookies?") },
+        text = { Text("A Pluma esquece as sessões guardadas. Conteúdos que exigem conta deixam de baixar até você entrar de novo.") },
+        confirmButton = { TextButton(onClick = { apagarCookies = false; cofre.apagar(); cookies = null; toast(ctx, "Cookies apagados.") }) { Text("Apagar") } },
+        dismissButton = { TextButton(onClick = { apagarCookies = false }) { Text("Cancelar") } },
+    )
+    if (licencas) AlertDialog(
+        onDismissRequest = { licencas = false },
+        title = { Text("Licenças de terceiros") },
+        text = {
+            val texto = remember { runCatching { ctx.assets.open("NOTICE.txt").bufferedReader().readText() }.getOrDefault("") }
+            Text(texto, style = MaterialTheme.typography.bodySmall, modifier = Modifier.verticalScroll(rememberScrollState()))
+        },
+        confirmButton = { TextButton(onClick = { licencas = false }) { Text("Fechar") } },
+    )
     if (esvaziar) AlertDialog(
         onDismissRequest = { esvaziar = false },
         title = { Text("Esvaziar a lixeira?") },

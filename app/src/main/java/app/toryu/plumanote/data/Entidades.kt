@@ -19,6 +19,8 @@ object Origem {
     const val SCREENSHOT = "screenshot"
     const val SELECTION = "selection"
     const val MANUAL = "manual"
+    /** 1.3: baixado de um link (YouTube, Kick, Instagram, X, Facebook). */
+    const val DOWNLOAD = "download"
 
     fun rotulo(o: String) = when (o) {
         SHARE -> "compartilhar"
@@ -26,6 +28,7 @@ object Origem {
         CLIPBOARD -> "área de transferência"
         SCREENSHOT -> "captura de tela"
         SELECTION -> "seleção de texto"
+        DOWNLOAD -> "download"
         else -> "escrito no app"
     }
 }

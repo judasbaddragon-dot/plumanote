@@ -4,8 +4,11 @@
 
     <!-- Sem internet, de propósito (seção 2). As bibliotecas do ML Kit pedem rede para telemetria;
          aqui as permissões são removidas, então nada sai do aparelho. -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- 1.3: internet só para o baixador (links que você compartilha com a Pluma) e para atualizar o yt-dlp.
+         Não há conta, nuvem nem telemetria. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <!-- Só para a importação das capturas de tela (desligada por padrão). -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
@@ -87,6 +90,18 @@
         </activity>
 
         <!-- 1.1: bolha flutuante e o painel tipo clipboard. Serviço em primeiro plano (notificação discreta). -->
+        <!-- 1.3: baixador de links (notificação discreta de progresso). -->
+        <service
+            android:name=".baixar.BaixadorService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- 1.3: login opcional (Instagram, Facebook, X) para conteúdos que exigem conta. -->
+        <activity
+            android:name=".baixar.LoginActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Pluma" />
+
         <service
             android:name=".bolha.BolhaService"
             android:exported="false"
