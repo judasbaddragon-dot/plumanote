@@ -17,3 +17,7 @@ local.properties
 *.keystore
 keystore.properties
 secrets.properties
+
+# cache do Python (testes locais do baixador)
+__pycache__/
+*.pyc
