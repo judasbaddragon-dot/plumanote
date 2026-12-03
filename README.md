@@ -9,9 +9,21 @@ Feito para o Samsung Galaxy A54 (One UI), instalado por sideload. Funciona em qu
 
 ## O que ele faz
 
+**Novo na 1.2**
+- **Balão ao selecionar texto**: selecione um texto em qualquer app e um chip pequeno **Salvar** com a
+  pena aparece logo acima da seleção. Um toque salva o trecho como nota (toast "Salvo na Pluma ✓" e
+  uma vibração curta). O chip some sozinho em 4 s, ao desfazer a seleção, ao rolar ou ao trocar de app.
+  Precisa da acessibilidade da Pluma ligada; dá para desligar em *Ajustes → Seleção de texto*.
+  Campos de senha são ignorados. Limite: só funciona onde o app avisa a seleção ao Android
+  (campos de texto nativos e campos editáveis de páginas web). Em texto **fixo** de páginas web,
+  em apps Flutter/jogos e em alguns apps com menu próprio, o chip não aparece; use o item **Pluma**
+  do menu de seleção ou o Compartilhar.
+- O item do menu de seleção agora se chama só **Pluma** (rótulo curto cabe na barrinha do One UI,
+  sem ficar escondido no ⋮).
+
 **Novo na 1.1**
-- **Salvar na Pluma** no menu do texto selecionado: selecione uma palavra em qualquer app e toque
-  em *Salvar na Pluma* (às vezes dentro do ⋮ do menu). Salva em silêncio, como o Compartilhar.
+- **Pluma** (antes "Salvar na Pluma") no menu do texto selecionado: selecione uma palavra em qualquer
+  app e toque em *Pluma* (às vezes dentro do ⋮ do menu). Salva em silêncio, como o Compartilhar.
 - **Bolha flutuante** (ligue em *Ajustes → Bolha*): uma bolinha discreta na borda. Um toque abre um
   painel tipo clipboard do teclado, com Texto, Mídia e **abas suas** (crie no *+*, segure para
   renomear ou apagar), sem limite de itens. **Tocar num item cola direto no campo** em que você
@@ -75,7 +87,7 @@ O CI do GitHub (`.github/workflows/ci.yml`) roda testes, lint e gera o APK de de
 
 ## Como instalar no celular (sideload)
 
-1. Baixe o `PlumaNote-1.1.0.apk` (Releases do GitHub ou a pasta do Drive) no celular.
+1. Baixe o `PlumaNote-1.2.0.apk` (Releases do GitHub ou a pasta do Drive) no celular.
 2. Toque no arquivo. Se o Android pedir, permita **instalar apps desconhecidos** para o app
    que abriu o arquivo (Meus Arquivos, Chrome, Drive…).
 3. Abra o PlumaNote e siga as boas-vindas.
@@ -84,6 +96,9 @@ O CI do GitHub (`.github/workflows/ci.yml`) roda testes, lint e gera o APK de de
 de acessibilidade. Faça nesta ordem:
 1. *Configurações → Aplicativos → PlumaNote → ⋮ → Permitir configurações restritas*.
 2. *Configurações → Acessibilidade → Apps instalados → PlumaNote → ligar*.
+
+**Para o balão de seleção**: basta a mesma acessibilidade da Pluma (passos acima). Ele já vem
+ligado em *Ajustes → Seleção de texto → Balão ao selecionar texto*.
 
 **Para a bolha** (opcional): ligue em *Ajustes → Bolha* e permita **Aparecer sobre outros apps**.
 Para ela **colar direto**, a acessibilidade da Pluma (passos acima) precisa estar ligada; sem ela,
@@ -122,6 +137,9 @@ O esquema do banco fica em `app/schemas/`.
 - Tudo fica no armazenamento privado do app; nada vai para a galeria pública nem para o backup do Google.
 - O serviço de acessibilidade só age no toque do puxador ou de um item da bolha: não lê o que você
   digita e não roda sozinho. Na bolha, ele só encontra o campo focado e cola o item escolhido.
+- Balão (1.2): o serviço recebe só três avisos do Android (seleção mudou, rolagem, troca de janela).
+  O trecho selecionado só é guardado se você tocar em **Salvar**; senhas são ignoradas e o que
+  você digita continua não chegando ao serviço.
 
 ## Licença
 

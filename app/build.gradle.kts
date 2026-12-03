@@ -25,8 +25,8 @@ android {
         // Android 11: é a partir dele que o serviço de acessibilidade pode tirar print (takeScreenshot).
         minSdk = 30
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // O A54 é arm64. O x86_64 fica para rodar no emulador do computador.
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }

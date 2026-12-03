@@ -19,6 +19,13 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- 1.2: enxergar os teclados instalados, para o teclado subindo não esconder o balão de seleção. -->
+    <queries>
+        <intent>
+            <action android:name="android.view.InputMethod" />
+        </intent>
+    </queries>
+
     <application
         android:name=".PlumaApp"
         android:label="@string/app_name"
@@ -61,15 +68,17 @@
             </intent-filter>
         </activity>
 
-        <!-- 1.1: "Salvar na Pluma" no menu de texto selecionado (ACTION_PROCESS_TEXT). Salva sem abrir o app. -->
+        <!-- 1.1: item "Pluma" no menu de texto selecionado (ACTION_PROCESS_TEXT). Salva sem abrir o app.
+             1.2: rótulo curto ("Pluma") para caber na barrinha do One UI; enabled/exported explícitos;
+             sem noHistory (alguns apps chamam com startActivityForResult). -->
         <activity
             android:name=".share.SalvarSelecaoActivity"
+            android:enabled="true"
             android:exported="true"
-            android:label="Salvar na Pluma"
+            android:label="@string/acao_selecao"
             android:theme="@style/Theme.Pluma.Invisivel"
             android:excludeFromRecents="true"
-            android:taskAffinity=""
-            android:noHistory="true">
+            android:taskAffinity="">
             <intent-filter>
                 <action android:name="android.intent.action.PROCESS_TEXT" />
                 <category android:name="android.intent.category.DEFAULT" />

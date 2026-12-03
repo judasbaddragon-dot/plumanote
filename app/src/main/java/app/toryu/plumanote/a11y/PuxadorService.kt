@@ -30,8 +30,9 @@ import kotlin.math.abs
  * Serviço de acessibilidade do PlumaNote. Ele só age quando o usuário toca no puxador ou na bolha:
  *  1. tira um print da tela (takeScreenshot, Android 11+), sem o aviso de "gravar a tela" a cada vez;
  *  2. lê os textos que estão na tela naquele instante, para pegar até texto que não dá para selecionar;
- *  3. (1.1) cola o item escolhido no painel da bolha no campo em que o usuário estava digitando.
- * Ele NÃO lê eventos, NÃO grava digitação e NÃO roda nada sozinho em segundo plano.
+ *  3. (1.1) cola o item escolhido no painel da bolha no campo em que o usuário estava digitando;
+ *  4. (1.2) mostra o balão "Salvar" quando um texto é selecionado (ver [BalaoDeSelecao]).
+ * Ele NÃO grava digitação, NÃO salva nada sem um toque do usuário e NÃO envia nada para fora.
  *
  * O puxador e o overlay de recorte usam janelas do tipo TYPE_ACCESSIBILITY_OVERLAY, que o próprio
  * serviço de acessibilidade pode desenhar. Por isso não é preciso a permissão "Aparecer sobre outros apps".
@@ -44,6 +45,7 @@ class PuxadorService : AccessibilityService(), SharedPreferences.OnSharedPrefere
     private var params: WindowManager.LayoutParams? = null
     private var overlay: OverlayDeRecorte? = null
     private var capturando = false
+    private var balao: BalaoDeSelecao? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -51,10 +53,21 @@ class PuxadorService : AccessibilityService(), SharedPreferences.OnSharedPrefere
         wm = getSystemService(WindowManager::class.java)
         ajustes = (application as PlumaApp).ajustes
         ajustes.prefs.registerOnSharedPreferenceChangeListener(this)
+        balao = BalaoDeSelecao(this, wm)
         atualizarPuxador()
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) { /* De propósito: não usamos eventos. */ }
+    /**
+     * 1.2: só três eventos chegam aqui (ver res/xml/puxador_service.xml): seleção de texto mudou,
+     * rolagem e troca de janela. Eles servem só para mostrar e esconder o balão "Salvar".
+     * Digitação não é lida (não assinamos TYPE_VIEW_TEXT_CHANGED).
+     */
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val e = event ?: return
+        if (e.packageName?.toString() == packageName) return
+        if (!ajustes.balaoSelecao) return
+        balao?.aoEvento(e)
+    }
 
     override fun onInterrupt() {}
 
@@ -62,11 +75,13 @@ class PuxadorService : AccessibilityService(), SharedPreferences.OnSharedPrefere
         ativo = null
         ajustes.prefs.unregisterOnSharedPreferenceChangeListener(this)
         removerPuxador(); overlay?.fechar(); overlay = null
+        balao?.esconder(); balao = null
         super.onDestroy()
     }
 
     override fun onSharedPreferenceChanged(p: SharedPreferences?, chave: String?) {
         if (chave in setOf(Ajustes.PUXADOR_ATIVO, Ajustes.PUXADOR_DIREITA, Ajustes.PUXADOR_MEDIO)) atualizarPuxador()
+        if (chave == Ajustes.BALAO_SELECAO && !ajustes.balaoSelecao) balao?.esconder()
     }
 
     // ------------------------------------------------------------------ Puxador

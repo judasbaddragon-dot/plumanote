@@ -292,7 +292,7 @@ private fun Vazio(aba: String) {
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            if (aba == "texto" || aba == "midia") "Compartilhe algo de qualquer app, selecione um texto e toque em “Salvar na Pluma”, ou use a bolha."
+            if (aba == "texto" || aba == "midia") "Compartilhe algo de qualquer app, selecione um texto e toque em “Salvar” (ou “Pluma” no menu), ou use a bolha."
             else "Segure um item e escolha “Mover para aba…”.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,

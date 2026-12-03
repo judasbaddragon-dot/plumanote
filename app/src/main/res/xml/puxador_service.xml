@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Configuração do serviço de acessibilidade.
      canTakeScreenshot: print sem o diálogo de "gravar a tela" a cada recorte.
-     canRetrieveWindowContent: ler o texto exato que está na tela no momento do recorte.
-     Nenhum tipo de evento é processado (o código ignora todos). -->
+     canRetrieveWindowContent: ler o texto exato que está na tela no momento do recorte e o trecho selecionado.
+     Eventos (1.2): só seleção de texto, rolagem e troca de janela, para o balão "Salvar".
+     Não assinamos typeViewTextChanged: o que você digita não chega ao serviço.
+     notificationTimeout curto para o balão surgir logo após a seleção. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/servico_descricao"
-    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityEventTypes="typeViewTextSelectionChanged|typeViewScrolled|typeWindowStateChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagRetrieveInteractiveWindows|flagIncludeNotImportantViews"
     android:canRetrieveWindowContent="true"
     android:canTakeScreenshot="true"
-    android:notificationTimeout="1000" />
+    android:notificationTimeout="100" />

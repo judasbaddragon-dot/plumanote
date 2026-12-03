@@ -85,7 +85,15 @@ class Ajustes(ctx: Context) {
         get() = prefs.getString("abaDoPainel", "texto")!!
         set(v) = prefs.edit().putString("abaDoPainel", v).apply()
 
+    // ---------------- 1.2
+
+    /** Balão "Salvar" ao selecionar texto (ligado por padrão; só funciona com a acessibilidade ligada). */
+    var balaoSelecao: Boolean
+        get() = prefs.getBoolean(BALAO_SELECAO, true)
+        set(v) = prefs.edit().putBoolean(BALAO_SELECAO, v).apply()
+
     companion object {
+        const val BALAO_SELECAO = "balaoSelecao"
         const val BOLHA_ATIVA = "bolhaAtiva"
         const val PUXADOR_ATIVO = "puxadorAtivo"
         const val PUXADOR_DIREITA = "puxadorDireita"

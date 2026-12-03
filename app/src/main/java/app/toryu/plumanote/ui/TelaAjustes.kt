@@ -116,6 +116,7 @@ fun TelaAjustes(act: MainActivity) {
         onPauseOrDispose { }
     }
     var puxAtivo by remember { mutableStateOf(a.puxadorAtivo) }
+    var balao by remember { mutableStateOf(a.balaoSelecao) }
     var direita by remember { mutableStateOf(a.puxadorDireita) }
     var medio by remember { mutableStateOf(a.puxadorMedio) }
     var capturas by remember { mutableStateOf(a.importarCapturas) }
@@ -153,6 +154,14 @@ fun TelaAjustes(act: MainActivity) {
                 }
                 if (bolha && !sobrepor) Passo("Permita “Aparecer sobre outros apps” para a bolha surgir.", "Permitir") { abrirSobreposicao(ctx) }
                 if (bolha && !acess) Passo("Para colar direto no campo, ligue a acessibilidade da Pluma. Sem ela, tocar num item só copia.", "Ligar") { abrirAcessibilidade(ctx) }
+            }
+
+            Grupo("Seleção de texto") {
+                LinhaComChave("Balão ao selecionar texto", if (acess) "Um chip “Salvar” surge perto do texto selecionado em qualquer app" else "Precisa da acessibilidade da Pluma", balao && acess) { liga ->
+                    balao = liga; a.balaoSelecao = liga
+                    if (liga && !acess) abrirAcessibilidade(ctx)
+                }
+                if (!acess) Passo("Ligue a acessibilidade da Pluma para o balão aparecer.", "Ligar") { abrirAcessibilidade(ctx) }
             }
 
             Grupo("Recorte da tela") {
