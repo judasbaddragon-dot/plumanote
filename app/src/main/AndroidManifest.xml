@@ -1,0 +1,264 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Sem internet, de propósito (seção 2). As bibliotecas do ML Kit pedem rede para telemetria;
+         aqui as permissões são removidas, então nada sai do aparelho. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+
+    <!-- Só para a importação das capturas de tela (desligada por padrão). -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- Para religar a observação das capturas depois de reiniciar o celular. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <application
+        android:name=".PlumaApp"
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_main_laranja"
+        android:roundIcon="@mipmap/ic_main_laranja"
+        android:theme="@style/Theme.Pluma"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:supportsRtl="true">
+
+        <!-- Tela principal. Quem aparece no launcher são os aliases lá embaixo (ícone/nome trocáveis). -->
+        <activity
+            android:name=".ui.MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Receptor silencioso do Compartilhar (seção 8.1). Sem LAUNCHER: não aparece no menu de apps. -->
+        <activity
+            android:name=".share.ShareReceiverActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Pluma.Invisivel"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:launchMode="singleInstance"
+            android:finishOnTaskLaunch="true">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/*" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/*" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity>
+
+        <!-- Serviço de acessibilidade do puxador (seção 8.2). Só age no toque do puxador. -->
+        <service
+            android:name=".a11y.PuxadorService"
+            android:exported="false"
+            android:label="@string/servico_nome"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/puxador_service" />
+        </service>
+
+        <!-- Job que importa capturas de tela novas (só se a opção estiver ligada). -->
+        <service
+            android:name=".screenshots.JobDeCapturas"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <receiver android:name=".screenshots.AoLigarOCelular" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Para compartilhar arquivos do app (mídias, CSV de cartões) com outros apps. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.arquivos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- Ícone e nome trocáveis (padrão do Laboratório): um alias por combinação ícone × nome. -->
+        <!-- ALIASES:BEGIN -->
+        <activity-alias android:name=".Main_laranja_plumanote" android:targetActivity=".ui.MainActivity" android:exported="true"
+            android:enabled="true" android:label="PlumaNote" android:icon="@mipmap/ic_main_laranja" android:roundIcon="@mipmap/ic_main_laranja">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Main_laranja_pluma" android:targetActivity=".ui.MainActivity" android:exported="true"
+            android:enabled="false" android:label="Pluma" android:icon="@mipmap/ic_main_laranja" android:roundIcon="@mipmap/ic_main_laranja">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Main_laranja_notas" android:targetActivity=".ui.MainActivity" android:exported="true"
+            android:enabled="false" android:label="Notas" android:icon="@mipmap/ic_main_laranja" android:roundIcon="@mipmap/ic_main_laranja">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Main_laranja_clipboard" android:targetActivity=".ui.MainActivity" android:exported="true"
+            android:enabled="false" android:label="Clipboard" android:icon="@mipmap/ic_main_laranja" android:roundIcon="@mipmap/ic_main_laranja">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Main_escuro_plumanote" android:targetActivity=".ui.MainActivity" android:exported="true"
+            android:enabled="false" android:label="PlumaNote" android:icon="@mipmap/ic_main_escuro" android:roundIcon="@mipmap/ic_main_escuro">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Main_escuro_pluma" android:targetActivity=".ui.MainActivity" android:exported="true"
+            android:enabled="false" android:label="Pluma" android:icon="@mipmap/ic_main_escuro" android:roundIcon="@mipmap/ic_main_escuro">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Main_escuro_notas" android:targetActivity=".ui.MainActivity" android:exported="true"
+            android:enabled="false" android:label="Notas" android:icon="@mipmap/ic_main_escuro" android:roundIcon="@mipmap/ic_main_escuro">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Main_escuro_clipboard" android:targetActivity=".ui.MainActivity" android:exported="true"
+            android:enabled="false" android:label="Clipboard" android:icon="@mipmap/ic_main_escuro" android:roundIcon="@mipmap/ic_main_escuro">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Main_azul_plumanote" android:targetActivity=".ui.MainActivity" android:exported="true"
+            android:enabled="false" android:label="PlumaNote" android:icon="@mipmap/ic_main_azul" android:roundIcon="@mipmap/ic_main_azul">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Main_azul_pluma" android:targetActivity=".ui.MainActivity" android:exported="true"
+            android:enabled="false" android:label="Pluma" android:icon="@mipmap/ic_main_azul" android:roundIcon="@mipmap/ic_main_azul">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Main_azul_notas" android:targetActivity=".ui.MainActivity" android:exported="true"
+            android:enabled="false" android:label="Notas" android:icon="@mipmap/ic_main_azul" android:roundIcon="@mipmap/ic_main_azul">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Main_azul_clipboard" android:targetActivity=".ui.MainActivity" android:exported="true"
+            android:enabled="false" android:label="Clipboard" android:icon="@mipmap/ic_main_azul" android:roundIcon="@mipmap/ic_main_azul">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Main_verde_plumanote" android:targetActivity=".ui.MainActivity" android:exported="true"
+            android:enabled="false" android:label="PlumaNote" android:icon="@mipmap/ic_main_verde" android:roundIcon="@mipmap/ic_main_verde">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Main_verde_pluma" android:targetActivity=".ui.MainActivity" android:exported="true"
+            android:enabled="false" android:label="Pluma" android:icon="@mipmap/ic_main_verde" android:roundIcon="@mipmap/ic_main_verde">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Main_verde_notas" android:targetActivity=".ui.MainActivity" android:exported="true"
+            android:enabled="false" android:label="Notas" android:icon="@mipmap/ic_main_verde" android:roundIcon="@mipmap/ic_main_verde">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Main_verde_clipboard" android:targetActivity=".ui.MainActivity" android:exported="true"
+            android:enabled="false" android:label="Clipboard" android:icon="@mipmap/ic_main_verde" android:roundIcon="@mipmap/ic_main_verde">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Main_roxo_plumanote" android:targetActivity=".ui.MainActivity" android:exported="true"
+            android:enabled="false" android:label="PlumaNote" android:icon="@mipmap/ic_main_roxo" android:roundIcon="@mipmap/ic_main_roxo">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Main_roxo_pluma" android:targetActivity=".ui.MainActivity" android:exported="true"
+            android:enabled="false" android:label="Pluma" android:icon="@mipmap/ic_main_roxo" android:roundIcon="@mipmap/ic_main_roxo">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Main_roxo_notas" android:targetActivity=".ui.MainActivity" android:exported="true"
+            android:enabled="false" android:label="Notas" android:icon="@mipmap/ic_main_roxo" android:roundIcon="@mipmap/ic_main_roxo">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Main_roxo_clipboard" android:targetActivity=".ui.MainActivity" android:exported="true"
+            android:enabled="false" android:label="Clipboard" android:icon="@mipmap/ic_main_roxo" android:roundIcon="@mipmap/ic_main_roxo">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Main_rosa_plumanote" android:targetActivity=".ui.MainActivity" android:exported="true"
+            android:enabled="false" android:label="PlumaNote" android:icon="@mipmap/ic_main_rosa" android:roundIcon="@mipmap/ic_main_rosa">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Main_rosa_pluma" android:targetActivity=".ui.MainActivity" android:exported="true"
+            android:enabled="false" android:label="Pluma" android:icon="@mipmap/ic_main_rosa" android:roundIcon="@mipmap/ic_main_rosa">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Main_rosa_notas" android:targetActivity=".ui.MainActivity" android:exported="true"
+            android:enabled="false" android:label="Notas" android:icon="@mipmap/ic_main_rosa" android:roundIcon="@mipmap/ic_main_rosa">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".Main_rosa_clipboard" android:targetActivity=".ui.MainActivity" android:exported="true"
+            android:enabled="false" android:label="Clipboard" android:icon="@mipmap/ic_main_rosa" android:roundIcon="@mipmap/ic_main_rosa">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <!-- ALIASES:END -->
+    </application>
+</manifest>

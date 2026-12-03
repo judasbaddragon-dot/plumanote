@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Configuração do serviço de acessibilidade.
+     canTakeScreenshot: print sem o diálogo de "gravar a tela" a cada recorte.
+     canRetrieveWindowContent: ler o texto exato que está na tela no momento do recorte.
+     Nenhum tipo de evento é processado (o código ignora todos). -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/servico_descricao"
+    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagIncludeNotImportantViews"
+    android:canRetrieveWindowContent="true"
+    android:canTakeScreenshot="true"
+    android:notificationTimeout="1000" />
