@@ -10,6 +10,15 @@ Feito para o Samsung Galaxy A54 (One UI), instalado por sideload. Funciona em qu
 
 ## O que ele faz
 
+**Novo na 1.3.1: login das contas corrigido**
+- *Ajustes → Downloads → Entrar numa conta* abria uma tela toda preta (branca no tema claro). A causa
+  era a WebView dentro de um `AndroidView` do Compose: a página recebia altura 0 para `height: 100%`
+  e Instagram, Facebook e X desenhavam só o fundo. Agora a WebView fica num layout de Views comum,
+  sem escurecimento forçado, com user-agent de Chrome (sem `; wv`), barra fina de progresso e
+  mensagem de erro com **Tentar de novo**.
+- **Plano B**: *Ajustes → Downloads → Como importar o cookies.txt* (passo a passo curto, com a extensão
+  "Get cookies.txt LOCALLY" no computador). O mesmo caminho aparece na mensagem de erro do login.
+
 **Novo na 1.3: baixador de vídeos**
 - Compartilhe (ou salve pelo item **Pluma** / pelo chip do balão) um link do **YouTube, Kick,
   Instagram, X ou Facebook** e a Pluma **baixa o vídeo para Mídia** em vez de guardar só o link.
@@ -121,7 +130,7 @@ O CI do GitHub (`.github/workflows/ci.yml`) roda testes, lint e gera o APK de de
 
 ## Como instalar no celular (sideload)
 
-1. Baixe o `PlumaNote-1.3.0-arm64.apk` (Releases do GitHub ou a pasta do Drive) no celular.
+1. Baixe o `PlumaNote-1.3.1-arm64.apk` (Releases do GitHub ou a pasta do Drive) no celular.
    Ele instala **por cima** da versão anterior, sem perder nada.
 2. Toque no arquivo. Se o Android pedir, permita **instalar apps desconhecidos** para o app
    que abriu o arquivo (Meus Arquivos, Chrome, Drive…).

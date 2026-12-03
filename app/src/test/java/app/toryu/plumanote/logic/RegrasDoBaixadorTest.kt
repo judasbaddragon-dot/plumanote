@@ -116,4 +116,45 @@ class RegrasDoBaixadorTest {
         assertTrue(RegrasDoBaixador.talvezSejaFoto("No video could be found in this tweet"))
         assertFalse(RegrasDoBaixador.talvezSejaFoto("This video is unavailable"))
     }
+
+    @Test fun userAgentDeWebViewViraChromeNormal() {
+        val padrao = "Mozilla/5.0 (Linux; Android 14; SM-A546B Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.39 Mobile Safari/537.36"
+        val ua = RegrasDoBaixador.userAgentDeChrome(padrao)
+        assertFalse(ua.contains("wv"))
+        assertFalse(ua.contains("Version/"))
+        assertFalse(ua.contains("Build/"))
+        assertTrue(ua.contains("Chrome/131.0.6778.39 Mobile Safari/537.36"))
+        assertTrue(ua.startsWith("Mozilla/5.0 (Linux; Android 14; SM-A546B)"))
+        // um UA que já é de Chrome não muda
+        assertEquals(ua, RegrasDoBaixador.userAgentDeChrome(ua))
+    }
+
+    @Test fun loginSoValeComTodosOsCookiesChave() {
+        assertTrue(RegrasDoBaixador.loginFeito(listOf("sessionid"), "csrftoken=a; sessionid=123; ds_user_id=9"))
+        assertFalse(RegrasDoBaixador.loginFeito(listOf("sessionid"), "csrftoken=a; ds_user_id=9"))
+        assertTrue(RegrasDoBaixador.loginFeito(listOf("auth_token"), "guest_id=x; auth_token=abc; ct0=z"))
+        assertFalse(RegrasDoBaixador.loginFeito(listOf("c_user", "xs"), "c_user=1; datr=x"))
+        assertTrue(RegrasDoBaixador.loginFeito(listOf("c_user", "xs"), "datr=x; c_user=1; xs=2%3A3"))
+        assertFalse(RegrasDoBaixador.loginFeito(listOf("sessionid"), null))
+        assertFalse(RegrasDoBaixador.loginFeito(emptyList(), "a=1"))
+        // o nome tem de ser igual, não só parecido
+        assertFalse(RegrasDoBaixador.loginFeito(listOf("sessionid"), "xsessionid=1"))
+    }
+
+    @Test fun cookiesDoWebViewViramNetscapeSemMisturarOutrosDominios() {
+        val linhas = RegrasDoBaixador.linhasDoWebView("x.com", "guest_id=g; auth_token=abc; ct0=z=y", 2000000000)
+        val arquivo = RegrasDoBaixador.substituirDominio("# Netscape HTTP Cookie File\n#HttpOnly_.instagram.com\tTRUE\t/\tTRUE\t2000000000\tsessionid\tkeep\n", "x.com", linhas)
+        val info = RegrasDoBaixador.lerCookies(arquivo)!!
+        assertEquals(setOf("x.com", "instagram.com"), info.dominios.toSet())
+        assertTrue(arquivo.contains("auth_token\tabc"))
+        assertTrue(arquivo.contains("ct0\tz=y"))
+        assertTrue(arquivo.contains("sessionid\tkeep"))
+    }
+
+    @Test fun passoAPassoDeCookiesCitaAExtensaoEOCaminhoNoApp() {
+        val texto = RegrasDoBaixador.PASSOS_COOKIES.joinToString(" ")
+        assertTrue(texto.contains("Get cookies.txt LOCALLY"))
+        assertTrue(texto.contains("Importar cookies.txt"))
+        assertTrue(RegrasDoBaixador.PASSOS_COOKIES.size in 4..6)
+    }
 }

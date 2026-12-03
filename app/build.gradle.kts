@@ -26,8 +26,8 @@ android {
         // Android 11: é a partir dele que o serviço de acessibilidade pode tirar print (takeScreenshot).
         minSdk = 30
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 5
+        versionName = "1.3.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -99,6 +99,7 @@ ksp {
 dependencies {
     // Base do Android + Compose (interface)
     implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.webkit:webkit:1.12.1") // 1.3.1: login (WebView) sem o cabeçalho X-Requested-With e sem escurecimento forçado
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")

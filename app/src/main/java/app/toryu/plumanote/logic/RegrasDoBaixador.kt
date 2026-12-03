@@ -122,6 +122,32 @@ object RegrasDoBaixador {
             else "#HttpOnly_.$dominio\tTRUE\t/\tTRUE\t$expiraEmSeg\t$nome\t$valor"
         }.joinToString("\n")
 
+    /** Nomes dos cookies de um cabeçalho "a=1; b=2" (o que o CookieManager devolve). */
+    fun nomesDosCookies(cabecalho: String?): Set<String> =
+        cabecalho.orEmpty().split(';').filter { it.contains('=') }.map { it.substringBefore('=').trim() }.filter { it.isNotEmpty() }.toSet()
+
+    /** O login só vale quando TODOS os cookies-chave da sessão (sessionid, auth_token, c_user + xs) existem. */
+    fun loginFeito(chaves: List<String>, cabecalho: String?): Boolean {
+        val nomes = nomesDosCookies(cabecalho)
+        return chaves.isNotEmpty() && chaves.all { it in nomes }
+    }
+
+    /**
+     * User-agent de um Chrome de celular normal, derivado do padrão do aparelho: tira o "; wv"
+     * (marca de WebView, que Google, Instagram e Facebook recusam) e o "Version/4.0 ".
+     */
+    fun userAgentDeChrome(padrao: String): String =
+        padrao.replace("; wv)", ")").replace(Regex("\\s*Build/[^;)]*"), "").replace(Regex("\\s*Version/\\d+(\\.\\d+)*"), "").replace(Regex("\\s{2,}"), " ").trim()
+
+    /** Passo a passo (plano B) para trazer a sessão de um site por um cookies.txt do computador. */
+    val PASSOS_COOKIES = listOf(
+        "No computador, instale no Chrome ou Firefox a extensão “Get cookies.txt LOCALLY”.",
+        "Entre na sua conta no site (Instagram, Facebook, X ou YouTube) e deixe a página aberta.",
+        "Clique na extensão e em Export. Vai sair um arquivo cookies.txt (ou o nome do site.txt).",
+        "Mande o arquivo para o celular (cabo, Drive, e-mail ou Quick Share).",
+        "Na Pluma: Ajustes → Downloads → Importar cookies.txt, e escolha o arquivo.",
+    )
+
     /** Junta [novas] linhas de [dominio] ao arquivo [atual], trocando as antigas desse domínio. */
     fun substituirDominio(atual: String?, dominio: String, novas: String): String {
         val d = dominio.lowercase(Locale.ROOT)

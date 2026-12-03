@@ -70,6 +70,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.toryu.plumanote.BuildConfig
 import app.toryu.plumanote.PlumaApp
 import app.toryu.plumanote.baixar.CofreDeCookies
+import app.toryu.plumanote.baixar.DialogoPassosDeCookies
 import app.toryu.plumanote.baixar.LoginActivity
 import app.toryu.plumanote.baixar.MotorYtDlp
 import app.toryu.plumanote.logic.RegrasDoBaixador
@@ -131,6 +132,7 @@ fun TelaAjustes(act: MainActivity) {
     val cofre = remember { CofreDeCookies(ctx) }
     var cookies by remember { mutableStateOf<RegrasDoBaixador.InfoCookies?>(null) }
     var escolherSite by remember { mutableStateOf(false) }
+    var passosCookies by remember { mutableStateOf(false) }
     var apagarCookies by remember { mutableStateOf(false) }
     var licencas by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { cookies = withContext(Dispatchers.IO) { cofre.info() } }
@@ -237,6 +239,7 @@ fun TelaAjustes(act: MainActivity) {
                             cookies?.let { "Guardados (criptografados, só neste aparelho): ${it.dominios.joinToString()}" }
                                 ?: "Para Stories, Reels e vídeos que exigem conta. Arquivo no formato Netscape.",
                         ) { importarCookies.launch(arrayOf("text/plain", "text/*", "application/octet-stream", "*/*")) }
+                        LinhaDeAcao("Como importar o cookies.txt", "Passo a passo curto, pelo computador. Funciona mesmo se o login do app falhar.") { passosCookies = true }
                         LinhaDeAcao("Entrar numa conta", "Instagram, Facebook ou X, na página oficial do site. A senha não passa pela Pluma.") { escolherSite = true }
                         if (cookies != null) LinhaDeAcao("Apagar cookies e sair das contas", null) { apagarCookies = true }
                     }
@@ -329,6 +332,10 @@ fun TelaAjustes(act: MainActivity) {
             dismissButton = { TextButton(onClick = { restaurarUri = null }) { Text("Cancelar") } },
         )
     }
+    if (passosCookies) DialogoPassosDeCookies(
+        aoFechar = { passosCookies = false },
+        aoEscolherArquivo = { importarCookies.launch(arrayOf("text/plain", "text/*", "application/octet-stream", "*/*")) },
+    )
     if (escolherSite) AlertDialog(
         onDismissRequest = { escolherSite = false },
         title = { Text("Entrar em qual conta?") },
@@ -337,7 +344,8 @@ fun TelaAjustes(act: MainActivity) {
                 LoginActivity.Site.entries.forEach { site ->
                     LinhaDeAcao(site.rotulo, null) { escolherSite = false; LoginActivity.abrir(ctx, site) }
                 }
-                Dica("YouTube: o Google bloqueia login dentro de apps. Use “Importar cookies.txt” exportado do navegador do computador.")
+                Dica("Se a página não abrir ou não deixar entrar, use o plano B: “Como importar o cookies.txt”. YouTube: o Google bloqueia login dentro de apps, use o cookies.txt também.")
+                TextButton(onClick = { escolherSite = false; passosCookies = true }) { Text("Ver o passo a passo") }
             }
         },
         confirmButton = { TextButton(onClick = { escolherSite = false }) { Text("Fechar") } },

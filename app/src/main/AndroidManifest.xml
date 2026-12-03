@@ -100,6 +100,8 @@
         <activity
             android:name=".baixar.LoginActivity"
             android:exported="false"
+            android:hardwareAccelerated="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode|density"
             android:theme="@style/Theme.Pluma" />
 
         <service
