@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import app.toryu.plumanote.assistente.EnviarAoAssistente
 import app.toryu.plumanote.data.Item
 import app.toryu.plumanote.data.Origem
 import app.toryu.plumanote.logic.RegrasDeTexto
@@ -118,6 +119,7 @@ fun TelaTexto(act: MainActivity, id: String) {
                 listOf(
                     "Copiar" to { copiar(ctx, texto); toast(ctx, "Copiado") },
                     "Compartilhar" to { compartilharTexto(ctx, texto) },
+                    "Enviar ao assistente" to { EnviarAoAssistente.enviar(ctx, atual.copy(body = texto), null); Unit },
                     "Exportar para cartões (CSV)" to { exportarCartoes(act, listOf(texto)) },
                 ),
             )
@@ -133,6 +135,8 @@ fun TelaTexto(act: MainActivity, id: String) {
                 ),
             )
             Dica("${Origem.rotulo(atual.source)} · ${quando(atual.createdAt)}" + (atual.title?.let { t -> " · $t" } ?: ""))
+            // 1.4: japonês → romaji e tradução (usa o texto salvo, não o que está sendo digitado).
+            SecaoJapones(atual.id, atual.body)
 
             // Links ficam tocáveis (abrem no navegador; o PlumaNote em si não usa internet).
             val links = remember(texto) { RegrasDeTexto.links(texto) }

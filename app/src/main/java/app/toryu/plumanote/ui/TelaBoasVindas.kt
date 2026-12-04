@@ -39,7 +39,7 @@ fun TelaBoasVindas(aoComecar: () -> Unit) {
         Spacer(Modifier.height(20.dp))
         if (passo == 0) {
             Bloco("1. Compartilhar", "Em qualquer app: segurar, Compartilhar, PlumaNote. Salva sem abrir o app, só com um aviso rápido.")
-            Bloco("2. Puxador na borda", "Toque na abinha laranja, recorte um retângulo. A imagem vai para Mídia e o texto vai para Texto, até de caixas que não deixam selecionar.")
+            Bloco("2. Recorte da tela", "Segure a bolha (ou use o bloco “Recortar” do painel rápido) e recorte um retângulo. A imagem vai para Mídia e o texto vai para Texto, até de caixas que não deixam selecionar.")
             Bloco("3. Notas escondidas", "Escreva ou desenhe por cima de uma mídia. As notas só aparecem quando você segura a imagem.")
             Bloco("4. Revisão do dia", "Quando quiser, apague de uma vez o que não presta. Tudo passa pela lixeira antes.")
             Spacer(Modifier.height(12.dp))
@@ -49,8 +49,8 @@ fun TelaBoasVindas(aoComecar: () -> Unit) {
             Dica("O Compartilhar já funciona agora, sem nenhuma permissão.")
             Spacer(Modifier.height(12.dp))
             Bloco(
-                "Serviço de acessibilidade (para o puxador)" + if (acess) "  ✓" else "",
-                "Ele tira o print e lê o texto da tela só quando você toca no puxador. Não lê o que você digita e não roda sozinho.\n\n" +
+                "Serviço de acessibilidade (para o recorte)" + if (acess) "  ✓" else "",
+                "Ele tira o print e lê o texto da tela só quando você pede um recorte. Não lê o que você digita e não roda sozinho.\n\n" +
                     "Como o app foi instalado por fora da loja, o Android esconde esse interruptor em “Configurações restritas”. Faça nesta ordem:\n" +
                     "a) Informações do app > ⋮ (canto de cima) > Permitir configurações restritas.\n" +
                     "b) Acessibilidade > Apps instalados > PlumaNote > ligar.",

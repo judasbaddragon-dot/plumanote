@@ -10,6 +10,25 @@ Feito para o Samsung Galaxy A54 (One UI), instalado por sideload. Funciona em qu
 
 ## O que ele faz
 
+**Novo na 1.4.0**
+- **Segurar a bolha = recortar a tela**: o mesmo recorte de antes (tela congelada, retângulo, texto
+  da tela + OCR). Toque simples continua abrindo o painel; arrastar continua movendo.
+  A barra lateral laranja (puxador) e o ajuste dela **saíram**; o serviço de acessibilidade continua
+  (é ele que tira o print e lê o texto).
+- **Bloco "Recortar" no painel rápido** (Quick Settings): um toque recolhe a cortina e abre o recorte,
+  mesmo com a bolha desligada. Ativo com a acessibilidade ligada; inativo ("Desligado") sem ela, e aí
+  o toque abre os ajustes de acessibilidade. Para pôr o bloco: puxe o painel rápido → lápis → arraste
+  **Recortar** (pena) para cima.
+- **Japonês → romaji e tradução**: ao abrir um item com kana/kanji (texto ou o OCR de uma mídia),
+  aparece embaixo o **romaji** (Hepburn, com mácron: *Tōkyō e ikimasu*) e a **tradução em português**.
+  Tudo no aparelho. Na primeira vez, um aviso pede para baixar o dicionário japonês (~13 MB, Maven
+  Central, conferido por SHA-256) e os modelos de tradução do Google ML Kit (japonês e português,
+  ~110 MB no aparelho). Depois funciona sem internet. O resultado fica guardado por item.
+- **Enviar ao assistente**: no toque longo de um item (primeira opção) e no ⋮ das fichas. Vai direto
+  para o app **Grok** (`ai.x.grok`): texto/link como `text/plain`, imagem/vídeo como arquivo pelo
+  FileProvider (só leitura). Sem o Grok (ou se ele não aceitar o tipo), abre a escolha de app.
+- O chip **Salvar** ao selecionar texto não mudou.
+
 **Novo na 1.3.1: login das contas corrigido**
 - *Ajustes → Downloads → Entrar numa conta* abria uma tela toda preta (branca no tema claro). A causa
   era a WebView dentro de um `AndroidView` do Compose: a página recebia altura 0 para `height: 100%`
@@ -77,7 +96,8 @@ Feito para o Samsung Galaxy A54 (One UI), instalado por sideload. Funciona em qu
   Texto, link, imagem, vídeo ou vários arquivos de uma vez. O app não abre; só aparece um toast.
   Imagem + legenda no mesmo envio ficam **ligadas**. Duplicados são ignorados
   (o mesmo texto em até 2 minutos, ou a mesma mídia pelo hash SHA-256).
-- **Puxador na borda** (estilo Seleção inteligente): toque na abinha laranja, a tela **congela**,
+- **Recorte da tela** (estilo Seleção inteligente): segure a bolha (ou toque no bloco *Recortar*
+  do painel rápido), a tela **congela**,
   você arrasta um retângulo e solta. O recorte vai para **Mídia** e o texto vai para **Texto**.
   O texto vem em duas camadas: primeiro o texto exato da tela (acessibilidade, resolve caixas
   que não deixam selecionar); se vier pouco, **OCR no aparelho** (ML Kit, latino + japonês,
@@ -130,13 +150,13 @@ O CI do GitHub (`.github/workflows/ci.yml`) roda testes, lint e gera o APK de de
 
 ## Como instalar no celular (sideload)
 
-1. Baixe o `PlumaNote-1.3.1-arm64.apk` (Releases do GitHub ou a pasta do Drive) no celular.
+1. Baixe o `PlumaNote-1.4.0-arm64.apk` (Releases do GitHub ou a pasta do Drive) no celular.
    Ele instala **por cima** da versão anterior, sem perder nada.
 2. Toque no arquivo. Se o Android pedir, permita **instalar apps desconhecidos** para o app
    que abriu o arquivo (Meus Arquivos, Chrome, Drive…).
 3. Abra o PlumaNote e siga as boas-vindas.
 
-**Para o puxador** (opcional): como o app veio de fora da loja, o Android 13+ esconde o interruptor
+**Para o recorte da tela** (opcional): como o app veio de fora da loja, o Android 13+ esconde o interruptor
 de acessibilidade. Faça nesta ordem:
 1. *Configurações → Aplicativos → PlumaNote → ⋮ → Permitir configurações restritas*.
 2. *Configurações → Acessibilidade → Apps instalados → PlumaNote → ligar*.
@@ -149,7 +169,7 @@ Para ela **colar direto**, a acessibilidade da Pluma (passos acima) precisa esta
 tocar num item só copia. A bolha mostra uma notificação silenciosa enquanto está ligada (o Android
 exige); dá para desligar a bolha pela própria notificação.
 
-Se o puxador sumir depois de um tempo, deixe o PlumaNote **sem restrições** em *Bateria*.
+Se a bolha ou o recorte pararem depois de um tempo, deixe o PlumaNote **sem restrições** em *Bateria*.
 
 **Para o baixador**: nada a configurar. No primeiro link, a notificação mostra "Preparando o
 baixador (só na primeira vez)…" enquanto o yt-dlp é baixado. Para Instagram/Facebook, faça antes
@@ -170,7 +190,9 @@ app/src/main/java/app/toryu/plumanote/
 ├── share/                 # Compartilhar silencioso e "Salvar na Pluma" (texto selecionado)
 ├── bolha/                 # bolha flutuante e o painel tipo clipboard (1.1)
 ├── clipboard/             # ler e escrever a área de transferência
-├── a11y/                  # serviço de acessibilidade + puxador + leitura dos textos da tela
+├── a11y/                  # serviço de acessibilidade (recorte, colar, balão) + bloco do painel rápido
+├── japones/               # romaji (Kuromoji + dicionário sob demanda) e tradução (ML Kit), com cache
+├── assistente/            # "Enviar ao assistente" (Grok ou escolha de app)
 ├── capture/               # overlay de recorte (tela congelada, retângulo, painel)
 ├── ocr/                   # ML Kit (japonês + latino), offline
 ├── screenshots/           # importação das capturas de tela (job do sistema)
@@ -184,9 +206,12 @@ O esquema do banco fica em `app/schemas/`. O lado Python do baixador está em `a
 ## Privacidade
 
 - Internet (1.3) só para o baixador: o link que você mandou baixar e o PyPI (atualizar o yt-dlp).
+  1.4: e, só quando você toca em *Baixar* na seção de japonês, o dicionário (Maven Central) e os
+  modelos do ML Kit (servidores do Google). A tradução e o romaji em si rodam no aparelho.
+  *Enviar ao assistente* só entrega o item ao app que você escolher; a Pluma não fala com o Grok.
   Sem análise, sem anúncios, sem conta da Pluma. Cookies e logins ficam criptografados no aparelho.
 - Tudo fica no armazenamento privado do app; nada vai para a galeria pública nem para o backup do Google.
-- O serviço de acessibilidade só age no toque do puxador ou de um item da bolha: não lê o que você
+- O serviço de acessibilidade só age quando você pede (segurar a bolha, bloco Recortar, item da bolha): não lê o que você
   digita e não roda sozinho. Na bolha, ele só encontra o campo focado e cola o item escolhido.
 - Balão (1.2): o serviço recebe só três avisos do Android (seleção mudou, rolagem, troca de janela).
   O trecho selecionado só é guardado se você tocar em **Salvar**; senhas são ignoradas e o que

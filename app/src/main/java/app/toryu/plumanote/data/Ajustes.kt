@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 
 /**
  * Preferências simples do app (SharedPreferences). Cada ajuste tem um nome fixo aqui,
- * para que a tela de Ajustes e o serviço do puxador leiam o mesmo valor.
+ * para que a tela de Ajustes e o serviço de acessibilidade leiam o mesmo valor.
  */
 class Ajustes(ctx: Context) {
     val prefs: SharedPreferences = ctx.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
@@ -13,26 +13,6 @@ class Ajustes(ctx: Context) {
     var onboardingVisto: Boolean
         get() = prefs.getBoolean("onboarding", false)
         set(v) = prefs.edit().putBoolean("onboarding", v).apply()
-
-    /** Puxador ligado (só aparece se o serviço de acessibilidade também estiver ligado). */
-    var puxadorAtivo: Boolean
-        get() = prefs.getBoolean(PUXADOR_ATIVO, true)
-        set(v) = prefs.edit().putBoolean(PUXADOR_ATIVO, v).apply()
-
-    /** true = borda direita; false = borda esquerda. */
-    var puxadorDireita: Boolean
-        get() = prefs.getBoolean(PUXADOR_DIREITA, true)
-        set(v) = prefs.edit().putBoolean(PUXADOR_DIREITA, v).apply()
-
-    /** false = fino; true = médio. */
-    var puxadorMedio: Boolean
-        get() = prefs.getBoolean(PUXADOR_MEDIO, false)
-        set(v) = prefs.edit().putBoolean(PUXADOR_MEDIO, v).apply()
-
-    /** Posição vertical do puxador, de 0 (topo) a 1 (base). */
-    var puxadorAltura: Float
-        get() = prefs.getFloat(PUXADOR_ALTURA, 0.4f)
-        set(v) = prefs.edit().putFloat(PUXADOR_ALTURA, v).apply()
 
     /** Importar as capturas de tela novas (decisão 2: já no MVP, desligado por padrão). */
     var importarCapturas: Boolean
@@ -112,10 +92,6 @@ class Ajustes(ctx: Context) {
     companion object {
         const val BALAO_SELECAO = "balaoSelecao"
         const val BOLHA_ATIVA = "bolhaAtiva"
-        const val PUXADOR_ATIVO = "puxadorAtivo"
-        const val PUXADOR_DIREITA = "puxadorDireita"
-        const val PUXADOR_MEDIO = "puxadorMedio"
-        const val PUXADOR_ALTURA = "puxadorAltura"
         const val IMPORTAR_CAPTURAS = "importarCapturas"
     }
 }

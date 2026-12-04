@@ -84,7 +84,7 @@ import app.toryu.plumanote.screenshots.ImportadorDeCapturas
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-/** O serviço de acessibilidade do puxador está ligado nos ajustes do Android? */
+/** O serviço de acessibilidade da Pluma está ligado nos ajustes do Android? */
 fun acessibilidadeLigada(ctx: Context): Boolean {
     val nome = ComponentName(ctx, PuxadorService::class.java).flattenToString()
     val lista = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
@@ -149,10 +149,7 @@ fun TelaAjustes(act: MainActivity) {
             else { cookies = withContext(Dispatchers.IO) { cofre.info() }; toast(ctx, "${info.cookies} cookies de ${info.dominios.joinToString()} guardados, criptografados.") }
         }
     }
-    var puxAtivo by remember { mutableStateOf(a.puxadorAtivo) }
     var balao by remember { mutableStateOf(a.balaoSelecao) }
-    var direita by remember { mutableStateOf(a.puxadorDireita) }
-    var medio by remember { mutableStateOf(a.puxadorMedio) }
     var capturas by remember { mutableStateOf(a.importarCapturas) }
     var clip by remember { mutableStateOf(a.lerAreaDeTransferencia) }
     var dinamica by remember { mutableStateOf(a.corDinamica) }
@@ -177,7 +174,7 @@ fun TelaAjustes(act: MainActivity) {
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
 
             Grupo("Bolha") {
-                LinhaComChave("Bolha flutuante", "Um toque abre seus recortes por cima de qualquer app", bolha) { liga ->
+                LinhaComChave("Bolha flutuante", "Um toque abre seus recortes por cima de qualquer app; segurar recorta a tela", bolha) { liga ->
                     bolha = liga; a.bolhaAtiva = liga
                     sobrepor = Settings.canDrawOverlays(ctx)
                     if (liga) {
@@ -199,10 +196,11 @@ fun TelaAjustes(act: MainActivity) {
             }
 
             Grupo("Recorte da tela") {
-                LinhaComChave("Puxador na borda", if (acess) "Toque para congelar a tela, recortar e ler o texto" else "Precisa da acessibilidade da Pluma", puxAtivo && acess) { liga ->
-                    puxAtivo = liga; a.puxadorAtivo = liga
-                    if (liga && !acess) abrirAcessibilidade(ctx)
-                }
+                // 1.4: a barra lateral saiu. O recorte abre segurando a bolha ou pelo bloco do painel rápido.
+                Dica(if (acess) "Segure a bolha (ou toque no bloco “Recortar” do painel rápido) para congelar a tela, recortar e ler o texto."
+                    else "O recorte precisa da acessibilidade da Pluma.")
+                if (acess) TextButton(onClick = { PuxadorService.ativo?.capturar() ?: toast(ctx, "Serviço ainda iniciando…") }) { Text("Testar recorte agora") }
+                if (!acess) Passo("Ligue a acessibilidade da Pluma para recortar a tela.", "Ligar") { abrirAcessibilidade(ctx) }
                 if (!acess) Passo("Instalado por fora da loja? Antes libere em Informações do app › ⋮ › Permitir configurações restritas.", "Abrir") { abrirInfoDoApp(ctx) }
             }
 
@@ -272,18 +270,6 @@ fun TelaAjustes(act: MainActivity) {
             }
             AnimatedVisibility(avancado) {
                 Column {
-                    Grupo {
-                        Text("Puxador", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
-                        FlowRow {
-                            Pilula("Direita", direita) { direita = true; a.puxadorDireita = true }
-                            Pilula("Esquerda", !direita) { direita = false; a.puxadorDireita = false }
-                            Pilula("Fino", !medio) { medio = false; a.puxadorMedio = false }
-                            Pilula("Médio", medio) { medio = true; a.puxadorMedio = true }
-                        }
-                        Dica("Arraste o puxador para cima ou para baixo; leve até o outro lado para trocar de borda. Se ele sumir com o tempo, deixe a Pluma “sem restrições” na bateria.")
-                        if (acess) TextButton(onClick = { PuxadorService.ativo?.capturar() ?: toast(ctx, "Serviço ainda iniciando…") }) { Text("Testar recorte agora") }
-                    }
-                    Spacer(Modifier.height(10.dp))
                     Grupo {
                         LinhaComChave("Importar capturas de tela", "Só as tiradas depois de ligar. O original fica na galeria.", capturas) { liga ->
                             if (liga) {

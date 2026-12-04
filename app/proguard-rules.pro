@@ -8,3 +8,7 @@
 # 1.3: o Python (Chaquopy) chama estes métodos pelo nome durante o download.
 -keep interface app.toryu.plumanote.baixar.MotorYtDlp$Ouvinte { *; }
 -keepclassmembers class * implements app.toryu.plumanote.baixar.MotorYtDlp$Ouvinte { *; }
+
+# 1.4: Kuromoji (tokenizador japonês). Mantido inteiro: é pequeno e lê o dicionário por classes próprias.
+-keep class com.atilika.kuromoji.** { *; }
+-dontwarn com.atilika.kuromoji.**

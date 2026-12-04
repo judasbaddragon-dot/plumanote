@@ -1,18 +1,9 @@
 package app.toryu.plumanote.a11y
 
 import android.accessibilityservice.AccessibilityService
-import android.annotation.SuppressLint
 import android.content.SharedPreferences
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.PixelFormat
-import android.graphics.RectF
 import android.view.Display
-import android.view.Gravity
-import android.view.MotionEvent
-import android.view.View
-import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
@@ -24,25 +15,26 @@ import app.toryu.plumanote.PlumaApp
 import app.toryu.plumanote.capture.OverlayDeRecorte
 import app.toryu.plumanote.data.Ajustes
 import app.toryu.plumanote.logic.RegrasDeColar
-import kotlin.math.abs
 
 /**
- * Serviço de acessibilidade do PlumaNote. Ele só age quando o usuário toca no puxador ou na bolha:
+ * Serviço de acessibilidade do PlumaNote. Ele só age quando o usuário pede (segurar a bolha, bloco do
+ * painel rápido, item da bolha ou chip de seleção):
  *  1. tira um print da tela (takeScreenshot, Android 11+), sem o aviso de "gravar a tela" a cada vez;
  *  2. lê os textos que estão na tela naquele instante, para pegar até texto que não dá para selecionar;
  *  3. (1.1) cola o item escolhido no painel da bolha no campo em que o usuário estava digitando;
  *  4. (1.2) mostra o balão "Salvar" quando um texto é selecionado (ver [BalaoDeSelecao]).
  * Ele NÃO grava digitação, NÃO salva nada sem um toque do usuário e NÃO envia nada para fora.
  *
- * O puxador e o overlay de recorte usam janelas do tipo TYPE_ACCESSIBILITY_OVERLAY, que o próprio
- * serviço de acessibilidade pode desenhar. Por isso não é preciso a permissão "Aparecer sobre outros apps".
+ * O overlay de recorte usa uma janela TYPE_ACCESSIBILITY_OVERLAY, que o próprio serviço pode desenhar.
+ * 1.4: a barra lateral (puxador) foi removida; o recorte abre segurando a bolha ou pelo bloco do painel
+ * rápido. O nome da classe continua PuxadorService para o Android não desligar a acessibilidade já
+ * concedida (o interruptor é guardado pelo nome do componente).
  */
 class PuxadorService : AccessibilityService(), SharedPreferences.OnSharedPreferenceChangeListener {
 
     private lateinit var wm: WindowManager
     private lateinit var ajustes: Ajustes
-    private var puxador: PuxadorView? = null
-    private var params: WindowManager.LayoutParams? = null
+    private val maos = android.os.Handler(android.os.Looper.getMainLooper())
     private var overlay: OverlayDeRecorte? = null
     private var capturando = false
     private var balao: BalaoDeSelecao? = null
@@ -54,7 +46,7 @@ class PuxadorService : AccessibilityService(), SharedPreferences.OnSharedPrefere
         ajustes = (application as PlumaApp).ajustes
         ajustes.prefs.registerOnSharedPreferenceChangeListener(this)
         balao = BalaoDeSelecao(this, wm)
-        atualizarPuxador()
+        BlocoDeRecorte.atualizar(this)
     }
 
     /**
@@ -74,66 +66,37 @@ class PuxadorService : AccessibilityService(), SharedPreferences.OnSharedPrefere
     override fun onDestroy() {
         ativo = null
         ajustes.prefs.unregisterOnSharedPreferenceChangeListener(this)
-        removerPuxador(); overlay?.fechar(); overlay = null
+        overlay?.fechar(); overlay = null
+        BlocoDeRecorte.atualizar(this)
         balao?.esconder(); balao = null
         super.onDestroy()
     }
 
     override fun onSharedPreferenceChanged(p: SharedPreferences?, chave: String?) {
-        if (chave in setOf(Ajustes.PUXADOR_ATIVO, Ajustes.PUXADOR_DIREITA, Ajustes.PUXADOR_MEDIO)) atualizarPuxador()
         if (chave == Ajustes.BALAO_SELECAO && !ajustes.balaoSelecao) balao?.esconder()
-    }
-
-    // ------------------------------------------------------------------ Puxador
-
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-
-    /** Mostra, esconde ou redesenha o puxador conforme os ajustes. */
-    private fun atualizarPuxador() {
-        removerPuxador()
-        if (!ajustes.puxadorAtivo) return
-        val direita = ajustes.puxadorDireita
-        val medio = ajustes.puxadorMedio
-        val v = PuxadorView(this, direita, if (medio) dp(10) else dp(6))
-        val alturaTela = resources.displayMetrics.heightPixels
-        val altura = dp(84)
-        val p = WindowManager.LayoutParams(
-            if (medio) dp(28) else dp(20), altura,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            gravity = Gravity.TOP or (if (direita) Gravity.END else Gravity.START)
-            y = (ajustes.puxadorAltura * (alturaTela - altura)).toInt().coerceAtLeast(0)
-        }
-        v.aoTocar = { capturar() }
-        v.aoArrastar = { dy, xNaTela ->
-            p.y = (p.y + dy).coerceIn(0, alturaTela - altura)
-            runCatching { wm.updateViewLayout(v, p) }
-            // Arrastar até o outro lado da tela troca a borda do puxador.
-            val largura = resources.displayMetrics.widthPixels
-            if (direita && xNaTela < largura * 0.3f) ajustes.puxadorDireita = false
-            if (!direita && xNaTela > largura * 0.7f) ajustes.puxadorDireita = true
-        }
-        v.aoSoltar = { ajustes.puxadorAltura = p.y.toFloat() / (alturaTela - altura).coerceAtLeast(1) }
-        runCatching { wm.addView(v, p); puxador = v; params = p }
-    }
-
-    private fun removerPuxador() {
-        puxador?.let { runCatching { wm.removeView(it) } }
-        puxador = null; params = null
     }
 
     // ------------------------------------------------------------------ Captura
 
-    /** Toque no puxador: esconde o puxador, fotografa a tela e os textos, e abre o recorte congelado. */
-    fun capturar() {
+    private var aoTerminar: (() -> Unit)? = null
+
+    /**
+     * Fotografa a tela e os textos e abre o recorte congelado.
+     * [antes] esconde quem pediu (a bolha) para ela não sair no print; [depois] mostra de novo.
+     * [fecharPainelRapido]: vindo do bloco do painel rápido, recolhe a cortina antes do print.
+     */
+    fun capturar(antes: () -> Unit = {}, depois: () -> Unit = {}, fecharPainelRapido: Boolean = false) {
         if (capturando || overlay != null) return
         capturando = true
-        puxador?.visibility = View.INVISIBLE
-        // Um instante para o puxador sumir antes do print (ele não pode se fotografar).
-        puxador?.postDelayed({
+        aoTerminar = depois
+        antes()
+        var espera = 150L
+        if (fecharPainelRapido) {
+            espera = 550L
+            if (android.os.Build.VERSION.SDK_INT >= 31) performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+        }
+        // Um instante para a bolha (ou a cortina) sumir antes do print.
+        maos.postDelayed({
             val nos = runCatching { ArvoreDeNos.capturar(this, packageName) }.getOrDefault(emptyList())
             takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
                 override fun onSuccess(resultado: ScreenshotResult) {
@@ -147,7 +110,7 @@ class PuxadorService : AccessibilityService(), SharedPreferences.OnSharedPrefere
                     if (bmp == null) { falhou("Não consegui ler o print da tela."); return }
                     overlay = OverlayDeRecorte(this@PuxadorService, wm, bmp, nos) {
                         overlay = null
-                        puxador?.visibility = View.VISIBLE
+                        terminar()
                     }.also { it.abrir() }
                 }
 
@@ -161,11 +124,13 @@ class PuxadorService : AccessibilityService(), SharedPreferences.OnSharedPrefere
                     falhou(msg)
                 }
             })
-        }, 150)
+        }, espera)
     }
 
+    private fun terminar() { aoTerminar?.invoke(); aoTerminar = null }
+
     private fun falhou(msg: String) {
-        puxador?.visibility = View.VISIBLE
+        terminar()
         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
     }
 
@@ -222,45 +187,4 @@ class PuxadorService : AccessibilityService(), SharedPreferences.OnSharedPrefere
         @Volatile var ativo: PuxadorService? = null
             private set
     }
-}
-
-/**
- * A abinha laranja na borda da tela. Toque = recortar; arrastar = mudar de altura
- * (e, levando até o outro lado, mudar de borda).
- */
-@SuppressLint("ViewConstructor")
-class PuxadorView(servico: AccessibilityService, private val direita: Boolean, private val larguraBarra: Int) : View(servico) {
-    var aoTocar: () -> Unit = {}
-    var aoArrastar: (dy: Int, xNaTela: Float) -> Unit = { _, _ -> }
-    var aoSoltar: () -> Unit = {}
-
-    private val tinta = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF08300.toInt(); alpha = 220 }
-    private val limiar = ViewConfiguration.get(servico).scaledTouchSlop
-    private var xInicial = 0f
-    private var yInicial = 0f
-    private var yAnterior = 0f
-    private var arrastando = false
-
-    init { contentDescription = "Puxador do PlumaNote: toque para recortar a tela" }
-
-    override fun onDraw(c: Canvas) {
-        val l = if (direita) width - larguraBarra.toFloat() else 0f
-        val r = RectF(l, 0f, l + larguraBarra, height.toFloat())
-        c.drawRoundRect(r, larguraBarra / 2f, larguraBarra / 2f, tinta)
-    }
-
-    @SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(e: MotionEvent): Boolean {
-        when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { xInicial = e.rawX; yInicial = e.rawY; yAnterior = e.rawY; arrastando = false }
-            MotionEvent.ACTION_MOVE -> {
-                if (!arrastando && (abs(e.rawY - yInicial) > limiar || abs(e.rawX - xInicial) > limiar)) arrastando = true
-                if (arrastando) { aoArrastar((e.rawY - yAnterior).toInt(), e.rawX); yAnterior = e.rawY }
-            }
-            MotionEvent.ACTION_UP -> if (arrastando) aoSoltar() else performClick()
-        }
-        return true
-    }
-
-    override fun performClick(): Boolean { super.performClick(); aoTocar(); return true }
 }

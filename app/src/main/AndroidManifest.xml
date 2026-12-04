@@ -27,6 +27,8 @@
         <intent>
             <action android:name="android.view.InputMethod" />
         </intent>
+        <!-- 1.4: "Enviar ao assistente" precisa ver se o app Grok está instalado (Android 11+ esconde os outros apps). -->
+        <package android:name="ai.x.grok" />
     </queries>
 
     <application
@@ -113,7 +115,8 @@
                 android:value="Bolha flutuante que abre um painel de recortes salvos para colar no app aberto." />
         </service>
 
-        <!-- Serviço de acessibilidade do puxador (seção 8.2). Só age no toque do puxador. -->
+        <!-- Serviço de acessibilidade (seção 8.2). O nome PuxadorService ficou da 1.0 para não desligar a permissão já dada.
+             Só age quando o usuário pede (segurar a bolha, bloco do painel rápido, item da bolha, chip). -->
         <service
             android:name=".a11y.PuxadorService"
             android:exported="false"
@@ -123,6 +126,18 @@
                 <action android:name="android.accessibilityservice.AccessibilityService" />
             </intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/puxador_service" />
+        </service>
+
+        <!-- 1.4: bloco "Recortar" do painel rápido. -->
+        <service
+            android:name=".a11y.BlocoDeRecorte"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_pena"
+            android:label="Recortar"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
         </service>
 
         <!-- Job que importa capturas de tela novas (só se a opção estiver ligada). -->

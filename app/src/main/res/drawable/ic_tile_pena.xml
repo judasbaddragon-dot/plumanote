@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 1.4: a mesma pena do ic_pena, recortada para ícone de 24dp do bloco do painel rápido.
+     O sistema pinta o ícone (ativo/inativo); por isso ele é de uma cor só. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="56" android:viewportHeight="56">
+    <group android:translateX="-26" android:translateY="-26">
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M74,30 C60,30 44,40 38,56 C35,64 35,70 37,74 C41,73 47,71 52,67 L46,66 L56,62 C61,58 66,52 69,45 L61,46 L71,40 C73,37 74,33 74,30 Z" />
+        <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.6"
+            android:strokeLineCap="round"
+            android:pathData="M68,36 L34,78" />
+    </group>
+</vector>

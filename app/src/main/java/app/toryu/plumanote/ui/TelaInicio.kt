@@ -1,5 +1,6 @@
 package app.toryu.plumanote.ui
 
+import app.toryu.plumanote.assistente.EnviarAoAssistente
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -119,7 +120,7 @@ fun TelaInicio(act: MainActivity) {
     LaunchedEffect(Unit) {
         if (!ajustes.avisoClipboardVisto && ajustes.lerAreaDeTransferencia) {
             ajustes.avisoClipboardVisto = true
-            snack.showSnackbar("O copiado só é lido com o app aberto. Fora dele, use Compartilhar, a bolha ou o puxador.")
+            snack.showSnackbar("O copiado só é lido com o app aberto. Fora dele, use Compartilhar, a bolha ou o recorte.")
         }
     }
 
@@ -249,6 +250,8 @@ fun FolhaDeAcoes(item: Item, abas: List<Aba>, aoFechar: () -> Unit) {
                 style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(12.dp),
             )
             if (!mover) {
+                // 1.4: primeira ação do toque longo: manda o item para o app Grok (ou para a escolha de app).
+                Acao("Enviar ao assistente") { EnviarAoAssistente.enviar(ctx, item, repo.arquivo(item.filePath)); aoFechar() }
                 Acao(if (item.pinned) "Desafixar" else "Fixar no topo") { escopo.launch { repo.fixar(item.id, !item.pinned) }; aoFechar() }
                 Acao("Copiar") {
                     if (item.ehMidia) repo.arquivo(item.filePath)?.let { copiarMidia(ctx, it) } else copiar(ctx, item.body)

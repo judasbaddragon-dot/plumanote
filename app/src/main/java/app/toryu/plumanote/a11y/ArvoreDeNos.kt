@@ -9,7 +9,7 @@ import app.toryu.plumanote.logic.Retangulo
 /**
  * Fotografa os textos da tela pela acessibilidade (seção 8.2, camada 1):
  * percorre todas as janelas visíveis e guarda cada texto com o retângulo dele na tela.
- * Isso só acontece no toque do puxador, nunca em segundo plano.
+ * Isso só acontece quando o usuário pede um recorte, nunca em segundo plano.
  */
 object ArvoreDeNos {
     private const val LIMITE_DE_NOS = 4000

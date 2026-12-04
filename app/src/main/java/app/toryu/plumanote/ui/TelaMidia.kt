@@ -1,5 +1,6 @@
 package app.toryu.plumanote.ui
 
+import app.toryu.plumanote.assistente.EnviarAoAssistente
 import androidx.annotation.OptIn as OptInMedia3
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.rememberTransformableState
@@ -97,6 +98,7 @@ fun TelaMidia(act: MainActivity, id: String) {
                     add((if (atual.hasHiddenNote) "Editar notas" else "Escrever ou desenhar nota") to { act.abrir(Tela.EditorDeNotas(id)) })
                     add("Copiar" to { repo.arquivo(atual.filePath)?.let { f -> copiarMidia(ctx, f); toast(ctx, "Copiado") }; Unit })
                     add("Compartilhar" to { repo.arquivo(atual.filePath)?.let { compartilharArquivo(ctx, it, atual.mime ?: "image/*") }; Unit })
+                    add("Enviar ao assistente" to { EnviarAoAssistente.enviar(ctx, atual, repo.arquivo(atual.filePath)); Unit })
                     atual.linkedItemId?.let { l -> add("Ver texto ligado" to { act.abrir(Tela.Texto(l)) }) }
                     if (RegrasDeTexto.temJapones(corpo)) add("Exportar para cartões (CSV)" to { exportarCartoes(act, listOf(corpo)) })
                 },
@@ -129,6 +131,8 @@ fun TelaMidia(act: MainActivity, id: String) {
                     focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
                 ),
             )
+            // 1.4: texto da mídia (OCR) com japonês → romaji e tradução.
+            SecaoJapones(atual.id, atual.body)
             Folga()
         }
     }

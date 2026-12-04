@@ -26,8 +26,8 @@ android {
         // Android 11: é a partir dele que o serviço de acessibilidade pode tirar print (takeScreenshot).
         minSdk = 30
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.3.1"
+        versionCode = 6
+        versionName = "1.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -75,6 +75,9 @@ android {
     }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        // 1.4: o dicionário do Kuromoji (13 MB) não vai no APK; é baixado quando o usuário pede.
+        // As licenças dele estão no NOTICE do app.
+        resources.excludes += listOf("com/atilika/kuromoji/ipadic/*.bin", "META-INF/LICENSE.md", "META-INF/NOTICE.md", "META-INF/CONTRIBUTORS.md")
         // 1.3: bibliotecas nativas comprimidas dentro do APK (arquivo menor para baixar e instalar por fora da loja).
         jniLibs.useLegacyPackaging = true
     }
@@ -123,6 +126,12 @@ dependencies {
     // OCR no aparelho, com os modelos dentro do APK (funciona sem internet)
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.mlkit:text-recognition-japanese:16.0.1")
+
+    // 1.4: japonês. Kuromoji (Apache-2.0) só com o código: o dicionário IPADIC é tirado do APK
+    // (ver packaging) e baixado sob demanda. Tradução ja→pt no aparelho com o ML Kit (modelos sob demanda).
+    implementation("com.atilika.kuromoji:kuromoji-ipadic:0.9.0")
+    implementation("com.google.mlkit:translate:17.0.3")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
 
     // Testes
     testImplementation("junit:junit:4.13.2")

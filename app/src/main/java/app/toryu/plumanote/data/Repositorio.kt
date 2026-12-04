@@ -28,7 +28,7 @@ sealed class Salvo {
 
 /**
  * O "repositório" é o único lugar que mexe no banco e nos arquivos.
- * Telas, Compartilhar, puxador e importação de capturas passam todos por aqui.
+ * Telas, Compartilhar, recorte e importação de capturas passam todos por aqui.
  *
  * Arquivos (seção 11.1): files/media (originais), files/thumbs (miniaturas),
  * files/annotations (traços). No banco ficam caminhos RELATIVOS a files/, para a cópia
@@ -147,7 +147,7 @@ class Repositorio(private val ctx: Context, private val criarDb: () -> PlumaDb) 
         }
     }
 
-    /** Salva um recorte do puxador (bitmap já em memória) como PNG. */
+    /** Salva um recorte da tela (bitmap já em memória) como PNG. */
     suspend fun salvarRecorte(bmp: Bitmap, legenda: String?, corpo: String = ""): Salvo = withContext(Dispatchers.IO) {
         try {
             val id = novoId()

@@ -151,6 +151,8 @@ class BolhaService : Service() {
             y = (app.ajustes.bolhaAltura * (alturaTela() - lado)).toInt()
         }
         v.aoTocar = { abrirPainel() }
+        // 1.4: segurar a bolha abre direto o recorte da tela (o mesmo da antiga barra lateral).
+        v.aoSegurar = { recortar() }
         v.aoArrastar = { dx, dy ->
             p.x = (p.x + dx).coerceIn(0, larguraTela() - lado)
             p.y = (p.y + dy).coerceIn(0, alturaTela() - lado)
@@ -170,6 +172,17 @@ class BolhaService : Service() {
         }
         runCatching { wm.addView(v, p); bolha = v; paramsBolha = p }
             .onFailure { Toast.makeText(this, "Não consegui mostrar a bolha.", Toast.LENGTH_SHORT).show() }
+    }
+
+    /** Esconde ou mostra a bolha (usado pelo bloco do painel rápido durante o recorte). */
+    fun ocultarBolha(ocultar: Boolean) { bolha?.visibility = if (ocultar) View.INVISIBLE else View.VISIBLE }
+
+    /** Segurar a bolha: esconde a bolha, fotografa a tela e abre o recorte congelado. */
+    private fun recortar() {
+        val a11y = PuxadorService.ativo
+        if (a11y == null) { aviso("Para recortar, ligue a acessibilidade da Pluma nos Ajustes."); return }
+        fecharPainel()
+        a11y.capturar(antes = { ocultarBolha(true) }, depois = { ocultarBolha(false) })
     }
 
     // ------------------------------------------------------------------ Painel
@@ -320,13 +333,24 @@ class BolhaService : Service() {
 
 /**
  * A bolha em si: um círculo pequeno com a pena, meio translúcido para não atrapalhar.
- * Toque = abrir o painel; arrastar = mover (ao soltar, gruda na borda).
+ * Toque = abrir o painel; segurar = recortar a tela (1.4); arrastar = mover (ao soltar, gruda na borda).
  */
 @SuppressLint("ViewConstructor")
 class BolhaView(ctx: Context) : View(ctx) {
     var aoTocar: () -> Unit = {}
+    var aoSegurar: () -> Unit = {}
     var aoArrastar: (dx: Int, dy: Int) -> Unit = { _, _ -> }
     var aoSoltar: () -> Unit = {}
+
+    private var segurou = false
+    private val segurar = Runnable {
+        if (!arrastando) {
+            segurou = true
+            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+            aoSegurar()
+        }
+    }
 
     private val pena = ContextCompat.getDrawable(ctx, R.drawable.ic_pena)!!.mutate()
     private val tinta = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -335,7 +359,7 @@ class BolhaView(ctx: Context) : View(ctx) {
     private var arrastando = false
 
     init {
-        contentDescription = "Bolha da Pluma: toque para abrir seus recortes"
+        contentDescription = "Bolha da Pluma: toque para abrir seus recortes, segure para recortar a tela"
         alpha = 0.9f
         elevation = 6 * resources.displayMetrics.density
         outlineProvider = object : android.view.ViewOutlineProvider() {
@@ -359,14 +383,21 @@ class BolhaView(ctx: Context) : View(ctx) {
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; xa = e.rawX; ya = e.rawY; arrastando = false; animate().scaleX(0.92f).scaleY(0.92f).setDuration(90).start() }
+            MotionEvent.ACTION_DOWN -> {
+                x0 = e.rawX; y0 = e.rawY; xa = e.rawX; ya = e.rawY; arrastando = false; segurou = false
+                animate().scaleX(0.92f).scaleY(0.92f).setDuration(90).start()
+                postDelayed(segurar, ViewConfiguration.getLongPressTimeout().toLong())
+            }
             MotionEvent.ACTION_MOVE -> {
-                if (!arrastando && (abs(e.rawX - x0) > limiar || abs(e.rawY - y0) > limiar)) arrastando = true
+                if (segurou) return true
+                if (!arrastando && (abs(e.rawX - x0) > limiar || abs(e.rawY - y0) > limiar)) { arrastando = true; removeCallbacks(segurar) }
                 if (arrastando) { aoArrastar((e.rawX - xa).toInt(), (e.rawY - ya).toInt()); xa = e.rawX; ya = e.rawY }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(segurar)
                 animate().scaleX(1f).scaleY(1f).setDuration(120).start()
-                if (arrastando) aoSoltar() else if (e.actionMasked == MotionEvent.ACTION_UP) performClick()
+                if (segurou) Unit
+                else if (arrastando) aoSoltar() else if (e.actionMasked == MotionEvent.ACTION_UP) performClick()
             }
         }
         return true
